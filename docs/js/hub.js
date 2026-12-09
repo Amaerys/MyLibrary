@@ -7,7 +7,7 @@ import * as M from './media.js';
 import * as P from './picks.js';
 import * as R from './roster.js';
 
-export const SITE_URL = 'https://sudachi-library.github.io/Sudachi/';
+export const SITE_URL = 'https://mylibrary.citrusgrove.dev/';   // Cloudflare Pages since 09/12/2026 (was sudachi-library.github.io/Sudachi/)
 export const CONTRACT = 2;
 
 const counts = (w) => ({ eps: w.eps, films: w.films, books: w.books, albums: w.albums, chapters: w.ch, pages: w.pages, games: w.games, hours: Math.round(w.minutes / 6) / 10, played: Math.round(w.gameMinutes / 6) / 10, finished: w.finished.length });

@@ -66,7 +66,7 @@ s = M.again(s, 's1'); check(s.media.s1.status === 'doing' && s.media.s1.plays.le
 s = M.finish(s, 's1', { date: '2026-11-17', score: 10 }); check(M.finishesOf(s.media.s1).length === 2 && M.finishesOf(s.media.s1)[1].again, 'a rewatch counts as a second finish');
 r = M.logProgress(clone(fixture), 'g1', { n: 2, date: '2026-11-16' }); check(r.state.media.g1.minutes === 1380 && !r.finished, 'a game session adds playtime, never "finishes" it');
 const old = M.stale(clone(fixture), new Date('2026-11-16T10:00:00+03:00')); check(old.length === 1 && old[0].id === 'g1' && old[0].idle >= 45, '"still on this?" for the game untouched since September');
-check(M.stale(M.stillOn(clone(fixture), 'g1'), new Date()).length === 0, 'still on it: the nudge waits');
+check(!M.stale(M.stillOn(clone(fixture), 'g1'), new Date()).some(x => x.id === 'g1'), 'still on it: the nudge waits');   // only g1: on a real clock other fixture titles go stale as weeks pass
 
 console.log('brain dump');
 const ad2 = M.parseDump('album: Test LP by Test Artist\n💿 Another Test Album'); check(ad2[0].kind === 'album' && ad2[0].creator === 'Test Artist' && ad2[1].kind === 'album', 'brain dump: album: … by …, 💿');

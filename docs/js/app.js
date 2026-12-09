@@ -29,9 +29,10 @@ import * as CV from './covers.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.7.0';
-const CITRUS_URL = 'https://amaerys.github.io/citrus-maxima/';
-const MANDARIN_URL = 'https://mandarin-work.github.io/Mandarin/';
+export const VERSION = '1.8.0';
+// The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
+const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
+const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
 
 // ---------------- runtime state (not persisted) ----------------
 const rt = {
@@ -150,7 +151,7 @@ function handleIncoming() {
     const from = String(q.get('from') || '').toLowerCase(), action = String(q.get('do') || '').toLowerCase();
     if (from === 'citrus') { rt.fromCitrus = true; try { sessionStorage.setItem('sudachi.fromCitrus', '1'); } catch {} }
     else { try { if (sessionStorage.getItem('sudachi.fromCitrus')) rt.fromCitrus = true; } catch {} }   // kept over a reload
-    if (from === 'mandarin') rt.fromMandarin = true;
+    if (from === 'mandarin' || from === 'opus') rt.fromMandarin = true;
     // a link shared to the installed app (manifest share_target): open Add, filled in; nothing saved until tapped
     if (q.has('text') || q.has('url') || q.has('title')) {
       const sh = parseShared({ title: q.get('title') || '', text: q.get('text') || '', url: q.get('url') || '' });
@@ -188,7 +189,7 @@ function authBanner() {
 /** "← Citrus" while you came from Citrus: one tap back, and Citrus toasts "Back from Sudachi" and refreshes its hub. */
 function backBar() {
   if (!rt.fromCitrus && !rt.fromMandarin) return null;
-  const to = rt.fromCitrus ? ['Citrus', `${CITRUS_URL}?from=sudachi`] : ['Mandarin', `${MANDARIN_URL}?from=sudachi`];
+  const to = rt.fromCitrus ? ['Citrus', `${CITRUS_URL}?from=sudachi`] : ['Opus', `${MANDARIN_URL}?from=sudachi`];
   return h('div', { class: 'back-bar' }, h('a', { class: 'btn sm ghost', href: to[1] }, `← ${to[0]}`), h('button', { class: 'btn sm ghost', 'aria-label': 'Hide', onClick: () => { rt.fromCitrus = rt.fromMandarin = false; try { sessionStorage.removeItem('sudachi.fromCitrus'); } catch {} render(); } }, '✕'));
 }
 
@@ -427,8 +428,8 @@ function saveHubCache() { try { localStorage.setItem(HUB_KEY, JSON.stringify(rt.
 async function syncHub() {
   const root = S().settings.driveFolder;
   const [sh, pl] = await Promise.all([G.readOtherFile(root, 'mandarin', 'shifts.json').catch(() => null), G.readOtherFile(root, 'citrus', 'plan.json').catch(() => null)]);
-  if (sh?.data) { if (R.set(sh.data)) { rt.hub.shiftsAt = sh.modifiedTime || ''; rt.hub.shiftsError = ''; } else rt.hub.shiftsError = 'Mandarin’s shifts.json could not be read'; }
-  else rt.hub.shiftsError = 'Mandarin has not published shifts.json yet';
+  if (sh?.data) { if (R.set(sh.data)) { rt.hub.shiftsAt = sh.modifiedTime || ''; rt.hub.shiftsError = ''; } else rt.hub.shiftsError = 'Opus’s shifts.json could not be read'; }
+  else rt.hub.shiftsError = 'Opus has not published shifts.json yet';
   if (pl?.data && isObj(pl.data)) { rt.hub.goals = cleanGoals(pl.data.goals); rt.hub.goalsAt = pl.modifiedTime || ''; rt.hub.goalsError = pl.data.goals ? '' : 'Citrus’s plan.json has no goals yet'; }
   else rt.hub.goalsError = 'Citrus has not published plan.json yet';
   rt.hub.at = Date.now();
@@ -711,7 +712,7 @@ function diagnosticsCard() {
     ['Unsaved to Drive', rt.saveDirty ? 'yes — saves on the next sync' : 'no'],
     ['This device', `${store.persistence.ok ? 'saved' : '⚠ ' + store.persistence.lastError} · ${Math.round(store.persistence.bytes / 1024)} KB${rt.storagePersisted ? ' · protected from clean-up' : ''}`],
     ['Sync issues', (rt.lastProblems || []).length ? rt.lastProblems.join(' · ') : 'none'],
-    ['Shifts from Mandarin', R.has() ? `you: ${R.meName() || 'not picked in Mandarin'} · to ${R.coverEnd() ? fmtDate(R.coverEnd()) : '?'} · published ${R.updatedAt() ? new Date(R.updatedAt()).toLocaleString('en-GB') : '?'}` : (rt.hub.shiftsError || 'not read yet')],
+    ['Shifts from Opus', R.has() ? `you: ${R.meName() || 'not picked in Opus'} · to ${R.coverEnd() ? fmtDate(R.coverEnd()) : '?'} · published ${R.updatedAt() ? new Date(R.updatedAt()).toLocaleString('en-GB') : '?'}` : (rt.hub.shiftsError || 'not read yet')],
     ['Aims from Citrus Plan', rt.hub.goals ? `${rt.hub.goals.aims.length} aims${rt.hub.goalsError ? ` · ${rt.hub.goalsError}` : ''}` : (rt.hub.goalsError || 'not read yet')],
     ['Published to the hub', rt.publishedAt ? `status.json at ${new Date(rt.publishedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : 'not yet this session'],
     ['Your library', `${n(() => true)} titles · ${n(m => m.status === 'done')} finished · ${n(m => m.status === 'doing')} on the shelf · ${n(m => m.status === 'planned')} in the backlog`],
@@ -728,7 +729,7 @@ function renderMore() {
   const out = [h('h1', {}, 'Settings'), cloudCard(), h('div', { class: 'card' }, uiPicker()), customiseCard(), relayCard(), goalsCard()];
   const cid = h('input', { type: 'text', value: s.settings.clientId, placeholder: '1234567890-xxxx.apps.googleusercontent.com', spellcheck: false, 'aria-label': 'OAuth client ID' });
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Google'),
-    h('div', { class: 'small muted' }, 'Drive keeps MyLibrary in step on all your devices and with your other apps (My Apps › hub › sudachi), brings your shifts from Mandarin for the picks, and your aims from Citrus Plan.'),
+    h('div', { class: 'small muted' }, 'Drive keeps MyLibrary in step on all your devices and with your other apps (My Apps › hub › sudachi), brings your shifts from Opus for the picks, and your aims from Citrus Plan.'),
     h('div', { class: 'row wrap', style: { marginTop: '8px' } },
       signed ? h('button', { class: 'btn', onClick: () => { G.signOut(); saveWatch(null); render(); } }, 'Sign out') : h('button', { class: 'btn primary', onClick: async () => { try { if (cid.value.trim() !== s.settings.clientId) { store.update(x => ({ ...x, settings: { ...x.settings, clientId: cid.value.trim() } }), { remote: false }); } if (!G.ready() || cid.value.trim() !== s.settings.clientId) await G.init(cid.value.trim() || s.settings.clientId); await G.signIn({ renew: G.wasSignedIn() }); toast('Signed in', 'ok'); refreshAll(true, { full: true }); } catch (e) { toast(e.message, 'err'); } } }, G.wasSignedIn() ? 'Reconnect Google' : 'Sign in with Google'),
       signed ? h('button', { class: 'btn', onClick: () => refreshAll(true) }, '↻ Sync now') : null,
@@ -736,11 +737,11 @@ function renderMore() {
     signed ? h('div', { class: 'small muted', style: { marginTop: '8px' } }, `${s.google.email || 'signed in'}${s.google.lastSync ? ` · last sync ${new Date(s.google.lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}`) : null,
     h('details', { class: 'adv' }, h('summary', { class: 'small' }, 'Advanced'), h('div', { class: 'field' }, h('label', {}, 'OAuth client ID (the one Google Cloud client all your apps share)'), cid, h('div', { class: 'tiny dim' }, 'Only the client ID, never the secret. This site must be in the client’s "Authorised JavaScript origins".')),
       h('button', { class: 'btn sm', onClick: async () => { store.update(x => ({ ...x, settings: { ...x.settings, clientId: cid.value.trim() } }), { remote: false }); try { await G.init(cid.value.trim()); toast('Saved', 'ok'); } catch (e) { toast(e.message, 'err'); } } }, 'Save ID'),
-      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Drive folder'), h('input', { value: s.settings.driveFolder, 'aria-label': 'Drive folder', onChange: (e) => { const v = e.target.value.trim() || 'My Apps'; if (/[\/\\]/.test(v) || v.length > 60) { e.target.value = s.settings.driveFolder; return toast('One folder name only (no “/”)', 'err'); } if (v !== 'My Apps' && !confirm(`Your apps share one folder, “My Apps”. Use “${v}” for MyLibrary anyway? Mandarin's shifts and Citrus will not be found there.`)) { e.target.value = s.settings.driveFolder; return; } store.update(x => ({ ...x, settings: { ...x.settings, driveFolder: v } })); } }), h('div', { class: 'tiny dim' }, 'Keep “My Apps”: every app reads the hub there. MyLibrary keeps its files in My Apps/hub/sudachi/.')))));
+      h('div', { class: 'field', style: { marginTop: '10px' } }, h('label', {}, 'Drive folder'), h('input', { value: s.settings.driveFolder, 'aria-label': 'Drive folder', onChange: (e) => { const v = e.target.value.trim() || 'My Apps'; if (/[\/\\]/.test(v) || v.length > 60) { e.target.value = s.settings.driveFolder; return toast('One folder name only (no “/”)', 'err'); } if (v !== 'My Apps' && !confirm(`Your apps share one folder, “My Apps”. Use “${v}” for MyLibrary anyway? Opus's shifts and Citrus will not be found there.`)) { e.target.value = s.settings.driveFolder; return; } store.update(x => ({ ...x, settings: { ...x.settings, driveFolder: v } })); } }), h('div', { class: 'tiny dim' }, 'Keep “My Apps”: every app reads the hub there. MyLibrary keeps its files in My Apps/hub/sudachi/.')))));
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Your apps'),
-    h('div', { class: 'small muted' }, 'MyLibrary owns all your media: titles, statuses, tiers, progress, the backlog and your yearly goals. It writes hub/sudachi/status.json (what Citrus shows: this week’s counts, what you are on, one pick for today; titles only, never your notes). It reads Mandarin’s shifts and the aims in Citrus Plan, and never writes into another app’s files.'),
-    R.has() ? null : h('div', { class: 'small', style: { marginTop: '6px' } }, rt.hub.shiftsError ? `Shifts: ${rt.hub.shiftsError}. The picks treat every day as unknown until then.` : 'Shifts: sign in to read them from Mandarin.'),
-    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('a', { class: 'btn sm', href: `${CITRUS_URL}?from=sudachi`, target: '_blank', rel: 'noopener' }, '🍊 Open Citrus'), h('a', { class: 'btn sm', href: `${MANDARIN_URL}?from=sudachi`, target: '_blank', rel: 'noopener' }, '🍊 Open Mandarin'), signed ? h('button', { class: 'btn sm', onClick: () => publish().then(() => toast('Published', 'ok')).catch(e => toast(e.message, 'err')) }, 'Publish now') : null)));
+    h('div', { class: 'small muted' }, 'MyLibrary owns all your media: titles, statuses, tiers, progress, the backlog and your yearly goals. It writes hub/sudachi/status.json (what Citrus shows: this week’s counts, what you are on, one pick for today; titles only, never your notes). It reads Opus’s shifts and the aims in Citrus Plan, and never writes into another app’s files.'),
+    R.has() ? null : h('div', { class: 'small', style: { marginTop: '6px' } }, rt.hub.shiftsError ? `Shifts: ${rt.hub.shiftsError}. The picks treat every day as unknown until then.` : 'Shifts: sign in to read them from Opus.'),
+    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('a', { class: 'btn sm', href: `${CITRUS_URL}?from=sudachi`, target: '_blank', rel: 'noopener' }, '🍊 Open Citrus'), h('a', { class: 'btn sm', href: `${MANDARIN_URL}?from=sudachi`, target: '_blank', rel: 'noopener' }, '🗓️ Open Opus'), signed ? h('button', { class: 'btn sm', onClick: () => publish().then(() => toast('Published', 'ok')).catch(e => toast(e.message, 'err')) }, 'Publish now') : null)));
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Backup and data'),
     h('div', { class: 'row wrap' },
       h('button', { class: 'btn', onClick: () => IU.importSheet() }, '⇣ Import lists'),

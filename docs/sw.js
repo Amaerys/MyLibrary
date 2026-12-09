@@ -1,9 +1,10 @@
 // Sudachi service worker: precached app shell, network-first with a short timeout, Google Fonts cached for offline.
-const CACHE = 'sudachi-5c1b844ee3';
+const CACHE = 'sudachi-1ac2b1a26f';
 const FONTS = 'sudachi-fonts-v1';   // kept across releases: font files are immutable, no need to fetch them again
 const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Permanent+Marker&family=Pixelify+Sans:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap';
 // Without these the app cannot start offline: install fails (and the old worker stays) if one is missing.
-const CORE = ['./', './index.html', './css/app.css', './js/app.js', './js/util.js', './manifest.webmanifest'];
+// The page is cached as ./ only, never as index.html: Cloudflare Pages answers /index.html with a redirect to /, and a cached redirect breaks navigations.
+const CORE = ['./', './css/app.css', './js/app.js', './js/util.js', './manifest.webmanifest'];
 // Everything else in docs/js (scripts-bump.sh writes it from the folder). Fetched one by one so a
 // file that was renamed or merged away does not block the install; it just is not cached.
 const JS = ['backlog-ui','backup-check','bits','board','catalog','cloudparts','covers','custom','day','devstore','google','hub','import-ui','item-ui','library-ui','media','migrate','picks','relay','review-ui','review','roster','share','store-alerts','store','tiers','today-ui','ui'];
@@ -47,7 +48,7 @@ async function fontResponse(req) {
 // Network first so a new release shows up at once; the cache is the offline (or slow-network) fallback.
 // Only successful same-origin GETs are cached; only page navigations fall back to the app shell.
 async function shellResponse(e) {
-  const req = e.request, cached = () => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('./index.html') : undefined));
+  const req = e.request, cached = () => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('./') : undefined));
   let saved; const net = fetch(req).then(r => {
     if (r.ok && r.type === 'basic') { const copy = r.clone(); saved = caches.open(CACHE).then(c => c.put(req, copy)); }
     return r;

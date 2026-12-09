@@ -95,7 +95,7 @@ export function renderReview() {
     tierRows.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, `How you rated${r.avg != null ? ` · average ${tierOf(r.avg)?.id}` : ''}`), barsEl(tierRows)) : null,
     r.genres.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'You leaned'), h('div', { class: 'chips' }, ...r.genres.map(([g, n]) => h('span', { class: 'chip' }, `${g} ${n}`))), r.makers.length ? h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, `Names you came back to: ${r.makers.map(x => x[0]).join(', ')}`) : null) : null,
     h('div', { class: 'card' }, h('div', { class: 'title' }, 'Habits'), h('div', { class: 'kv' }, ...[
-      ['After nights', r.afterNights ? `${plural(r.afterNights, 'morning')} after a night with something logged${r.afterTitles.length ? `: ${r.afterTitles.join(', ')}` : ''}` : ctx.hasShifts() ? 'nothing logged after a night' : 'needs your shifts from Mandarin'],
+      ['After nights', r.afterNights ? `${plural(r.afterNights, 'morning')} after a night with something logged${r.afterTitles.length ? `: ${r.afterTitles.join(', ')}` : ''}` : ctx.hasShifts() ? 'nothing logged after a night' : 'needs your shifts from Opus'],
       ['Longest run', `${plural(r.streak, 'day')} in a row`], r.busiestDay && ['Your day', `${r.busiestDay}s`], ['Again', r.again ? plural(r.again, 'rewatch / reread', 'rewatches / rereads') : 'none'],
       ['Dropped', r.dropped.length ? `${r.dropped.length} (${Math.round(r.abandon * 100)}% of what you ended)` : 'nothing'],
     ].filter(Boolean).flatMap(([a, b]) => [h('b', {}, a), h('span', {}, b)]))),

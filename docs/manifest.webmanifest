@@ -3,7 +3,7 @@
   "name": "MyLibrary",
   "short_name": "MyLibrary",
   "description": "Your media logger: books, comics & manga, games, anime, films and series. A shelf for what you're on, picks planned around your shifts, your own S–F tiers, and every month and year in review. The library of the citrus family.",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "display_override": [
@@ -24,7 +24,7 @@
     {
       "name": "Log something",
       "short_name": "Log",
-      "url": "./index.html?do=log",
+      "url": "./?do=log",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -36,7 +36,7 @@
     {
       "name": "Brain dump",
       "short_name": "Dump",
-      "url": "./index.html?do=dump",
+      "url": "./?do=dump",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -48,7 +48,7 @@
     {
       "name": "Backlog",
       "short_name": "Backlog",
-      "url": "./index.html?do=backlog",
+      "url": "./?do=backlog",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -60,7 +60,7 @@
     {
       "name": "Month in review",
       "short_name": "Review",
-      "url": "./index.html?do=review",
+      "url": "./?do=review",
       "icons": [
         {
           "src": "icons/icon-192.png",
@@ -97,7 +97,7 @@
     }
   ],
   "share_target": {
-    "action": "./index.html",
+    "action": "./",
     "method": "GET",
     "params": {
       "title": "title",
