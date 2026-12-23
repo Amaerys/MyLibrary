@@ -23,7 +23,7 @@ export const st = () => JSON.parse(localStorage.getItem('sudachi.state.v1')), me
 export async function closeAll() { for (let i = 0; i < 5 && $('.sheet-bg, body > .search, .story'); i++) { $$('.sheet-bg, body > .search, .story').pop().remove(); await sleep(320); } }
 export const go = (v) => tap(`nav.tabs button[data-view="${v}"]`, '', 260);
 export function checker(say) { let bad = 0; const check = (ok, what) => { if (!ok) bad++; if (!ok || LAB.view !== 'quiet') say(`${ok ? '✓' : '✗'} ${what}`); return ok; }; return { check, done: () => say(bad ? `${bad} FAILED` : 'all passed') }; }
-const wide = () => $$('main *, .sheet *').filter(e => e.getBoundingClientRect().right > innerWidth + 2 && !e.closest('.rs-scroll, .kchips, .one-line, .hscroll')).slice(0, 3).map(e => e.className || e.tagName).join(', ');
+const wide = () => $$('main *, .sheet *, .topbar *, nav.tabs *').filter(e => e.getBoundingClientRect().right > innerWidth + 2 && !e.closest('.rs-scroll, .kchips, .one-line, .hscroll')).slice(0, 3).map(e => e.className || e.tagName).join(', ');
 /** Sideways scroll, words that must never show, a screen that crashed. */
 export function look(check, name) {
   const w = document.documentElement, over = w.scrollWidth > w.clientWidth + 1; check(!over, `${name}: no sideways scroll${over ? ` (${w.scrollWidth} over ${w.clientWidth}: ${wide()})` : ''}`);

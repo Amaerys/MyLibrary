@@ -2,11 +2,11 @@
 import { sleep, $, $$, seen, tap, type, closeAll, go, checker, look } from './kit.js';
 export default async function (say) {
   const { check, done } = checker(say), one = (k) => $$(`[data-lp="${k}"]`).find(seen), stages = () => $$('html > svg').length, root = document.documentElement;
-  const at = (b) => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && b.contains(e); }, high = (b) => parseFloat(getComputedStyle(b, '::after').height);
+  const at = (b) => { const r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && b.contains(e); }, words = (b) => { const g = document.createRange(); g.selectNodeContents(b); return g.getBoundingClientRect().width; }, high = (b) => parseFloat(getComputedStyle(b, '::after').height);
   await go('today'); const logo = one('logo'), name = one('name'); check(logo && name && $$('[data-lp="logo"]').filter(seen).length === 1, 'one logo and one name to press');
   check(at(logo) && at(name) && high(logo) >= 44 && high(name) >= 44, 'both can be pressed, 44 px high');
   const nr = name.getBoundingClientRect(), pill = $('#btnReconnect'), pr = pill && seen(pill) ? pill.getBoundingClientRect() : null;
-  check(/MyLibrary/.test(name.textContent) && nr.width > 50 && nr.right <= innerWidth && name.scrollWidth <= name.clientWidth + 1 && !(pr && innerWidth < 900 && nr.right > pr.left), `the name is there whole (${Math.round(nr.width)} px)`); look(check, 'Today');
+  check(/MyLibrary/.test(name.textContent) && nr.width > 50 && nr.right <= innerWidth && words(name) <= nr.width + 1 && !(pr && innerWidth < 900 && nr.right > pr.left), `the name is there whole (${Math.round(nr.width)} px)`); look(check, 'Today');
   // the act
   const bar = $('.topbar').getBoundingClientRect().height, y = scrollY; logo.click(); await sleep(60); check(stages() === 1 && 'lpOn' in root.dataset, 'the logo plays');
   check(!!document.elementFromPoint(innerWidth / 2, 150)?.closest('main, .topbar') && at(name), 'what lies under it can be pressed');
