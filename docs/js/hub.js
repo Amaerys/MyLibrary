@@ -2,7 +2,7 @@
 // summary ("3 eps · 1 film · 6h played this week"), one pick for today, metrics (this week / this month by type, finished
 // this year against the goal), "still on this?" items, deep links, and extra { week, month, now, pick, goals } for Citrus's
 // Library tile. Titles only: never notes, reviews or quotes.
-import { keyOf } from './util.js';
+import { keyOf, addDays } from './util.js';
 import * as M from './media.js';
 import * as P from './picks.js';
 import * as R from './roster.js';
@@ -11,12 +11,19 @@ export const SITE_URL = 'https://mylibrary.citrusgrove.dev/';   // Cloudflare Pa
 export const CONTRACT = 2;
 
 const counts = (w) => ({ eps: w.eps, films: w.films, books: w.books, albums: w.albums, chapters: w.ch, pages: w.pages, games: w.games, hours: Math.round(w.minutes / 6) / 10, played: Math.round(w.gameMinutes / 6) / 10, finished: w.finished.length });
+/** Dates worth an alarm: book club meetings ahead. */
+export function datesOf(s, now = new Date()) {
+  const last = keyOf(addDays(now, 400));
+  return M.clubBooks(s, now).filter(m => !m.past && m.clubOn <= last).slice(0, 40).map(m => ({ id: `club-${m.id}`, title: `Book club: ${M.shown(m)}`.slice(0, 80), date: m.clubOn, kind: 'plan', lead: 3, url: `${SITE_URL}?do=shelf` }));
+}
 /** status.json for Citrus (HUB.md v2). */
 export function buildStatus(s, now = new Date()) {
   const t = keyOf(now), wk = M.thisWeek(s, now), mo = M.thisMonth(s, now), shelf = M.nowPlaying(s), old = M.stale(s, now), pick = P.pickToday(s, now), goals = M.goalsProgress(s, now);
   const line = M.countLine(wk);
   const summary = (line ? `${line} this week` : shelf.length ? `On ${shelf.length}: ${M.shown(shelf[0])}` : 'Nothing logged this week').slice(0, 140);
+  const de = M.germanBetween(s, keyOf(addDays(now, -13)), t), deWeek = M.germanBetween(s, keyOf(M.weekStart(now)), t).minutes;
   const metrics = [
+    { key: 'german-minutes', label: 'German today', value: Math.round(de.days[t] || 0), unit: 'min', date: t },   // today's, like Yuzu's `minutes`; the week and the last 14 days are in extra.german
     { key: 'eps-week', label: 'Episodes this week', value: wk.eps, unit: 'eps', date: t },
     { key: 'films-week', label: 'Films this week', value: wk.films, unit: 'films', date: t },
     { key: 'albums-week', label: 'Albums this week', value: wk.albums, unit: 'albums', date: t },
@@ -42,9 +49,11 @@ export function buildStatus(s, now = new Date()) {
     summary,
     today: { date: t, done: (wk.days?.has?.(t)) || false },
     next: pick ? { title: `${pick.title} (${pick.label})`.slice(0, 120), minutes: Math.min(240, pick.minutes || 30) } : null,
+    dates: datesOf(s, now),   // deadlines for Citrus's calendar (suite, 23/12/2026)
     asks: [], metrics, pending, inbox: [], actions,
     drive: { byTag: true },   // claude/drive-layout.md: Sudachi finds its folders by tag, so Citrus may move them
     extra: {
+      german: { today: Math.round(de.days[t] || 0), week: Math.round(deWeek), days: de.days },
       week: counts(wk), month: counts(mo),
       now: shelf.slice(0, 6).map(m => ({ kind: m.kind, title: M.shown(m), progress: m.progress || 0, total: m.total || 0 })),
       pick: pick ? { kind: pick.kind, title: pick.title, why: pick.why, minutes: pick.minutes, label: pick.label } : null,

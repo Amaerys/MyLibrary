@@ -1289,3 +1289,23 @@ nav.tabs button.active::after { content: ""; position: absolute; bottom: 4px; le
 :is([data-ui="sudachi"], [data-ui="zine"]) .topbar .brand .mark { filter: none; box-shadow: 2px 2px 0 #000; }
 @media (min-width: 900px) { nav.tabs .rail-mark { width: 30px; height: 30px; top: 22px; border-radius: 8px; } nav.tabs::before { left: 62px !important; } }
 .view h1:not(.sr-only)::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23cdf2b0'/%3E%3Cstop offset='.5' stop-color='%234fae2a'/%3E%3Cstop offset='1' stop-color='%23cdf2b0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M1 2.5 C 50 10, 150 10, 199 2.5 C 152 15.5, 48 15.5, 1 2.5 Z' fill='url(%23g)'/%3E%3Cpath d='M24 7.2 C 70 11.4, 130 11.4, 176 7.2' fill='none' stroke='%23f4fdee' stroke-width='1.2' stroke-linecap='round' opacity='.85' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); filter: drop-shadow(0 1px 1px rgba(40, 110, 20, .2)); }
+
+/* ───────── 1.9.0: the first screen, the tidy-up, German, the book club ───────── */
+.welcome { text-align: center; padding: 22px 18px 20px; } .welcome .big { font-size: 28px; margin-top: 14px; } .card.hero.welcome .small.muted { font-size: 15px; line-height: 1.45; color: var(--text); opacity: .86; }
+.fan { display: flex; justify-content: center; height: 150px; align-items: flex-start; padding-top: 6px; } .fan > span { width: 74px; margin: 0 -12px; transform-origin: 50% 160%; transform: rotate(calc(var(--i) * 7deg)); } .fan > span:nth-child(3) { z-index: 2; } .fan > span:nth-child(2), .fan > span:nth-child(4) { z-index: 1; }
+.card.hero.welcome .fan .cover { width: 74px; height: 106px; aspect-ratio: auto; } .fan .cv-gen b { font-size: 24px; }
+.pick .pk-more { color: var(--text); box-shadow: none; background: transparent; border-color: transparent; }
+.first-go { width: min(100%, 460px); margin-inline: auto; min-height: 54px; font-size: 17px; margin-top: 18px; display: flex; } .card.hero.welcome .first-note { font-size: 14px; margin-top: 10px; }
+.first-busy { display: grid; gap: 4px; margin-top: 18px; padding: 14px; border-radius: 12px; border: 1px dashed var(--line2); }
+.first h2 { margin: 0 0 10px; } .first .kc { min-height: 44px; } .first-row { gap: 10px; margin-top: 6px; } .first-in { flex: 1; min-width: 0; min-height: 48px; font-size: 16px; } .first-row .btn { min-height: 48px; }
+.first-more { justify-content: center; }
+.card.back { display: flex; align-items: center; gap: 14px; }
+.decard .de-row { gap: 12px; margin-top: 10px; align-items: center; } .decard .de-t { margin-top: 8px; } .de-hit { display: flex; align-items: center; gap: 12px; text-align: left; min-width: 0; min-height: 44px; } .de-hit > .grow { display: grid; gap: 2px; min-width: 0; } .de-hit b { overflow-wrap: anywhere; }
+.de-lv { flex: none; width: 36px; text-align: center; font-weight: 800; font-size: 14px; padding: 6px 0; border-radius: 9px; background: var(--card2); color: var(--acc); }
+.it-de { margin: 2px 0 14px; gap: 10px; align-items: center; } .it-de .flag { min-height: 44px; padding: 8px 14px; } .it-de .flag.on { background: var(--acc); border-color: var(--acc); color: var(--acc-ink); }
+.sheet .lrow.static .lr-t { white-space: normal; }
+.tidy { display: grid; gap: 2px; margin-top: 8px; } .tidy-r { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; width: 100%; } .tidy-r .grow { display: grid; gap: 2px; min-width: 0; } .tidy-r b { font-size: 15px; overflow-wrap: anywhere; }
+.tidy-c { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--muted); flex: none; display: grid; place-items: center; font-style: normal; } .tidy-r.on .tidy-c { background: var(--acc); border-color: var(--acc); } .tidy-r.on .tidy-c::after { content: "✓"; color: var(--acc-ink); font-weight: 900; font-size: 16px; }
+.tidy-foot { position: sticky; bottom: 0; padding: 10px 0; background: var(--card); z-index: 2; }
+@media (pointer: coarse) { .btn.sm, .flag, .kc, .seg button, .pc-acts .btn { min-height: 44px; } }
+.club summary { min-height: 32px; cursor: pointer; } .club input[type=date] { max-width: 190px; min-height: 44px; }

@@ -39,7 +39,7 @@ export function review(s, key, now = new Date()) {
   return { ...p, to, w, n: fin.length, prevN: prev.finished.length, hours, prevHours: Math.round(prev.minutes / 60), finished: fin, best: best.slice(0, 5), top: best[0] || null,
     spread: spread(scored.map(x => ({ score: x.finishScore }))), avg: scored.length ? scored.reduce((a, x) => a + x.finishScore, 0) / scored.length : null,
     genres, makers, streak: longestRun(w.days), activeDays: w.days.size, dropped, abandon: started + fin.length ? dropped.length / Math.max(1, dropped.length + fin.length) : 0,
-    again: fin.filter(x => x.again).length, afterNights: after.size, afterN, afterTitles, busiestDay: w.days.size >= 3 ? DAY_NAMES[busiest] : '', months,
+    german: Math.round(M.germanBetween(s, p.from, to).minutes), again: fin.filter(x => x.again).length, afterNights: after.size, afterN, afterTitles, busiestDay: w.days.size >= 3 ? DAY_NAMES[busiest] : '', months,
     byKind: M.KINDS.map(k => ({ kind: k, n: w.byKind[k.id] })).filter(x => x.n) };
 }
 /** The story: one slide per thing worth saying. [{id, kicker, big, sub, items?, tone}] */
@@ -51,6 +51,7 @@ export function story(r) {
   if (r.top) sl.push({ id: 'top', kicker: r.kind === 'year' ? 'Title of the year' : 'Best of the month', big: M.shown(r.top), sub: `${tierOf(r.top.finishScore)?.id || ''} · ${M.kindOf(r.top.kind).one}${r.top.creator ? ` · ${r.top.creator}` : ''}`, items: r.best.slice(1, 5).map(m => `${tierOf(m.finishScore)?.id} ${M.shown(m)}`), tone: 'orange', cover: r.top.cover || '' });
   if (r.genres.length) sl.push({ id: 'genres', kicker: 'You leaned', big: r.genres.slice(0, 2).map(g => g[0]).join(' + '), sub: r.genres.slice(2, 5).map(g => g[0]).join(' · '), tone: 'violet' });
   const tiers = TIERS.filter(t => r.spread[t.id]); if (tiers.length) sl.push({ id: 'spread', kicker: 'How you rated', big: r.avg != null ? (tierOf(r.avg)?.id || '—') : '—', sub: 'your average tier', items: tiers.map(t => `${t.id} × ${r.spread[t.id]}`), tone: 'lime' });
+  if (r.german >= 20) sl.push({ id: 'german', kicker: 'Auf Deutsch', big: r.german >= 90 ? `${Math.round(r.german / 6) / 10}h` : `${r.german} min`, sub: 'in German, and it counted as fun', tone: 'violet' });
   if (r.afterNights) sl.push({ id: 'nights', kicker: 'After nights', big: plural(r.afterNights, 'morning'), sub: r.afterTitles.length ? `you came off a night and reached for ${r.afterTitles.join(', ')}` : 'you came off a night and still pressed play', tone: 'cyan' });
   if (r.streak >= 3) sl.push({ id: 'streak', kicker: 'Longest run', big: `${r.streak} days`, sub: `in a row with something logged${r.busiestDay ? ` · ${r.busiestDay}s were your day` : ''}`, tone: 'pink' });
   if (r.again) sl.push({ id: 'again', kicker: 'Comfort calls', big: plural(r.again, 'rewatch', 'rewatches'), sub: 'and rereads, replays: worth it every time', tone: 'orange' });

@@ -21,10 +21,12 @@ export function importSheet(which = '') {
   const { close } = ctx.sheet([h('h2', {}, 'Import'), h('div', { class: 'small muted' }, 'Bring your lists in. Nothing is saved until you see what it will do, and every import can be undone. Ratings from other sites become your tiers by percentile (Settings › Your scale).'),
     h('div', { class: 'srcs' }, ...SOURCES.map(([id, e, name, sub]) => h('button', { class: 'src', onClick: () => { close(); if (id === 'citrus') ctx.migrateNow(); else sourceSheet(id); } }, h('span', { class: 'src-e' }, e), h('b', {}, name), h('small', {}, sub))))]);
 }
+// Android's file picker goes by type, not by name, and a .csv often arrives as Excel or plain text: accept those too, or the file is greyed out
+const CSV = '.csv,.txt,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain';
 const fileBtn = (accept, label, onText) => { const inp = h('input', { type: 'file', accept, style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { const text = /\.gz$/i.test(f.name) ? await RL.gunzipText(f) : await f.text(); onText(text, f.name); } catch (err) { toast(err.message, 'err'); } } }); return h('span', {}, inp, h('button', { class: 'btn primary', onClick: () => inp.click() }, label)); };
 /** Simkl's backup: a .zip of JSON files (the shows, anime and films lists may be one file or several), a .json, or the Pro .csv. */
 function simklBtn() {
-  const inp = h('input', { type: 'file', accept: '.zip,.json,.csv,application/zip,application/json,text/csv', style: { display: 'none' }, onChange: async (e) => {
+  const inp = h('input', { type: 'file', accept: '.zip,.json,.csv,application/zip,application/x-zip-compressed,application/vnd.ms-excel,application/json,text/csv', style: { display: 'none' }, onChange: async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try {
       let r;
@@ -45,14 +47,14 @@ function sourceSheet(id) {
     let mode = 'done';
     parts.push(h('h2', {}, '🎬 IMDb'), h('ol', { class: 'small steps' }, h('li', {}, 'On imdb.com open Your ratings (or your Watchlist, or a list of what you dropped).'), h('li', {}, 'Tap ⋯ › Export. IMDb emails or downloads a .csv.'), h('li', {}, 'Choose what it is below, then the file.')),
       field('This file is', pick([['done', 'Rated / watched'], ['planned', 'Watchlist'], ['dropped', 'Dropped list'], ['auto', 'Mixed (rated → watched)']], mode, (v) => { mode = v; })),
-      h('div', { class: 'row wrap sh-foot' }, fileBtn('.csv,text/csv', 'Choose the .csv', (t, name) => { const r = M.parseExport(t, { mode }); if (r.error) return toast(r.error, 'err'); preview(r, name, { dropped: mode === 'dropped' }); })));
+      h('div', { class: 'row wrap sh-foot' }, fileBtn(CSV, 'Choose the .csv', (t, name) => { const r = M.parseExport(t, { mode }); if (r.error) return toast(r.error, 'err'); preview(r, name, { dropped: mode === 'dropped' }); })));
   } else if (id === 'goodreads') {
     parts.push(h('h2', {}, '📚 Goodreads'), h('ol', { class: 'small steps' }, h('li', {}, 'goodreads.com › My Books › Import and export (at the bottom of the left column).'), h('li', {}, 'Export library, wait a moment, then download the .csv.')),
-      h('div', { class: 'row wrap sh-foot' }, fileBtn('.csv,text/csv', 'Choose the .csv', (t, name) => { const r = M.parseExport(t); if (r.error) return toast(r.error, 'err'); preview(r, name); })));
+      h('div', { class: 'row wrap sh-foot' }, fileBtn(CSV, 'Choose the .csv', (t, name) => { const r = M.parseExport(t); if (r.error) return toast(r.error, 'err'); preview(r, name); })));
   } else if (id === 'rym') {
     parts.push(h('h2', {}, '💿 RateYourMusic'), h('ol', { class: 'small steps' }, h('li', {}, 'rateyourmusic.com › your profile › scroll to the bottom › Export your data.'), h('li', {}, 'Choose the .csv here. Rated albums go to Heard, the rest to the backlog.')),
       h('div', { class: 'tiny dim' }, 'No RYM? Add albums by hand: ＋ Add › Albums looks them up on MusicBrainz, with covers.'),
-      h('div', { class: 'row wrap sh-foot' }, fileBtn('.csv,text/csv,.txt', 'Choose the .csv', (t, name) => { const r = M.parseExport(t); if (r.error) return toast(r.error, 'err'); preview(r, name); })));
+      h('div', { class: 'row wrap sh-foot' }, fileBtn(CSV, 'Choose the .csv', (t, name) => { const r = M.parseExport(t); if (r.error) return toast(r.error, 'err'); preview(r, name); })));
   } else if (id === 'simkl') {
     parts.push(h('h2', {}, '📺 Simkl'), h('ol', { class: 'small steps' }, h('li', {}, 'On simkl.com open Apps › Export › Backup (simkl.com/apps/backup).'), h('li', {}, 'Download the backup (.zip with JSON, free for everyone). Pro members can also use the .csv.'), h('li', {}, 'Choose it here, no need to unpack. Watched → finished, plan to watch → backlog, ratings become your tiers by percentile.')),
       h('div', { class: 'row wrap sh-foot' }, simklBtn()));
@@ -63,7 +65,7 @@ function sourceSheet(id) {
       relayUrl() ? h('button', { class: 'btn primary', onClick: async (e) => { const u = user.value.trim(); if (!u) return toast('Your username first', 'err'); e.target.disabled = true; e.target.textContent = 'Reading your lists…'; try { const j = await RL.mal(relayUrl(), u); up(s => M.setMeta(s, { mal: { ...(s.meta?.mal || {}), user: u, at: Date.now() } })); const r = M.parseMALList(j.mal); if (r.error) throw new Error(r.error); preview(r, `${u} on MyAnimeList`, { sync: true }); } catch (err) { toast(err.message, 'err'); e.target.disabled = false; e.target.textContent = 'Import from MyAnimeList'; } } }, 'Import from MyAnimeList')
         : h('div', { class: 'card warn small' }, 'Set up the relay first (Settings › Steam & MyAnimeList, about five minutes). Or use the export file below.', h('button', { class: 'btn sm', style: { marginLeft: '8px' }, onClick: () => ctx.go('more', 'relay') }, 'Set it up')),
       h('details', { class: 'adv' }, h('summary', { class: 'small' }, 'Or the export file'), h('ol', { class: 'small steps' }, h('li', {}, 'myanimelist.net › Profile › Export (anime and manga separately).'), h('li', {}, 'Download the .xml.gz and choose it here (no need to unpack).')),
-        fileBtn('.xml,.gz,application/gzip,text/xml', 'Choose the file', (t, name) => { const r = M.parseExport(t); if (r.error) return toast(r.error, 'err'); preview(r, name, { sync: true }); })));
+        fileBtn('.xml,.gz,application/gzip,application/x-gzip,text/xml,application/xml,application/octet-stream', 'Choose the file', (t, name) => { const r = M.parseExport(t); if (r.error) return toast(r.error, 'err'); preview(r, name, { sync: true }); })));
   } else if (id === 'steam') {
     const who = h('input', { type: 'text', value: S().meta?.steam?.id || '', placeholder: 'SteamID64 (17 digits) or your profile’s custom name', 'aria-label': 'Steam profile', autocomplete: 'off' });
     const paste = h('textarea', { rows: 4, placeholder: 'Paste the games-list XML or GetOwnedGames JSON', 'aria-label': 'Paste from Steam' });

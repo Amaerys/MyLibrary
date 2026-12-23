@@ -81,6 +81,7 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T19:30:00+03:00', 'sudac
   await p.screenshot({ path: `${shots}/${w}-${ui}-backlog-after.png`, fullPage: true });
   // Review + story
   await tab('review');
+  await p.emulateMedia({ reducedMotion: 'reduce' });   // the story turns its own pages every 6.5 s: on a busy machine it ran out before the test had read it
   await p.click('#view-review button:has-text("Play the story")'); await sleep(500);
   check(await p.locator('.story').count() === 1, 'the story opens');
   await p.screenshot({ path: `${shots}/${w}-${ui}-story-1.png` });

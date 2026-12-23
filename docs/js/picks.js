@@ -23,16 +23,35 @@ export function dayFor(date) {
   let k; try { k = D.dayKind(date); } catch { k = { kind: 'unknown' }; }
   const b = BUDGET[k.kind] || BUDGET.unknown;
   let nightsAhead = 0; try { for (let i = 1; i <= 4; i++) { const n = D.dayKind(addDays(date, i)); if (n.kind === 'night' || n.kind === 'first-night') nightsAhead++; else break; } } catch {}
-  return { kind: k.kind, label: D.KIND_LABEL?.[k.kind] || 'Today', ...b, nightsAhead };
+  return { kind: k.kind, label: D.KIND_LABEL?.[k.kind] || 'Today', ...b, ...(evening(date, k.kind, b) || {}), nightsAhead };
 }
+const hm = (m) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const READY = 90, SLEEP = 7 * 60;   // up this long before a shift, after this much sleep
+/** From 17:00 on, the clock matters more than the kind of day: how long until bed for tomorrow's shift, or no shift at all.
+ *  null when it changes nothing (daytime, nights, a rota that isn't loaded). */
+export function evening(now, kind, b) {
+  const past = now.getHours() < 4 && now.getHours() * 60 + now.getMinutes() > 0, base = past ? addDays(now, -1) : now, t = now.getHours() * 60 + now.getMinutes() + (past ? 1440 : 0);
+  if (t < 17 * 60 || kind === 'night' || kind === 'first-night' || kind === 'evening') return null;
+  const next = D.shiftOn(addDays(base, 1));
+  if (next.status === 'work' && next.start < 12 * 60) {
+    const left = 1440 + next.start - READY - SLEEP - t;
+    if (left >= b.min) return null;
+    if (left < 20) return { min: 15, size: 'short', late: true, why: `Work at ${hm(next.start)}: sleep first, or a few minutes at most` };
+    return { min: left, size: left < 60 ? 'short' : 'episode', why: `Work at ${hm(next.start)} tomorrow: about ${fmtDur(Math.round(left / 5) * 5)} before bed` };
+  }
+  if (kind === 'day' && (next.status === 'off' || next.status === 'leave')) return { min: 120, size: 'any', why: 'No shift tomorrow: a film fits tonight' };
+  return null;
+}
+/** How much of a normal reading day a date is, for the book club's pages per day. */
+export function dayWeight(date) { let k = 'unknown'; try { k = D.dayKind(date).kind; } catch {} return k === 'off' || k === 'leave' ? 1.5 : k === 'unknown' ? 1 : 0.5; }
 const lenH = (m) => m.kind === 'game' ? (m.length || 0) : 0;
 /** Minutes a pick takes in one sitting, and how big the whole thing is. */
 export function sitting(m, budget) {
   const per = M.perUnit(m), left = m.total ? Math.max(0, m.total - (m.progress || 0)) : 0;
   if (m.kind === 'movie') return { minutes: m.runtime || per, label: fmtDur(m.runtime || per), units: 1 };
   if (m.kind === 'album') { const mins = m.runtime || (m.total || 10) * per; return { minutes: mins, label: `the album · ${fmtDur(mins)}`, units: m.total || 1 }; }
-  if (m.kind === 'show' || m.kind === 'anime') { const n = Math.max(1, Math.min(left || 99, Math.floor(budget / per) || 1)); return { minutes: n * per, label: `${n} ep${n > 1 ? 's' : ''} · ${fmtDur(n * per)}`, units: n }; }
-  if (m.kind === 'book') { const pages = Math.max(10, Math.round(Math.min(budget, 60) / per / 5) * 5); return { minutes: Math.round(pages * per), label: `${Math.min(pages, left || pages)} pages`, units: pages }; }
+  if (m.kind === 'show' || m.kind === 'anime') { const n = Math.max(1, Math.min(left || 99, 4, Math.floor(budget / per) || 1)); return { minutes: n * per, label: `${n} ep${n > 1 ? 's' : ''} · ${fmtDur(n * per)}`, units: n }; }
+  if (m.kind === 'book') { const pages = Math.max(5, Math.round(Math.min(budget, 60) / per / 5) * 5); return { minutes: Math.round(pages * per), label: `${Math.min(pages, left || pages)} pages`, units: Math.min(pages, left || pages) }; }
   if (m.kind === 'manga') { const n = Math.max(1, Math.min(left || 99, Math.floor(Math.min(budget, 60) / per))); return { minutes: n * per, label: `${n} ch`, units: n }; }
   const mins = Math.min(budget, 180); return { minutes: mins, label: `${fmtDur(mins)} session`, units: Math.round(mins / 6) / 10 };
 }
@@ -56,12 +75,20 @@ function fit(m, day, base, source) {
 /** The picks for a day, best first: [{id, kind, title, why, minutes, label, source}] */
 export function picksFor(s, date = new Date(), { n = 6, kinds = null } = {}) {
   const day = dayFor(date), seen = new Set(), out = [], ok = (m) => !kinds || kinds.includes(m.kind);
-  const push = (m, sc, source, reason) => { if (!ok(m) || seen.has(m.id) || !Number.isFinite(sc)) return; seen.add(m.id); const st = sitting(m, day.min); out.push({ id: m.id, kind: m.kind, title: M.shown(m), why: reason, minutes: st.minutes, label: st.label, source, sc }); };
+  const push = (m, sc, source, reason) => { if (!ok(m) || seen.has(m.id) || !Number.isFinite(sc)) return; seen.add(m.id); const st = sitting(m, day.min); out.push({ id: m.id, kind: m.kind, title: M.shown(m), why: reason, minutes: st.minutes, label: st.label, units: st.units, source, sc }); };
   const cont = M.nowPlaying(s), last = (m) => M.lastActivity(m) || '';
-  for (const m of cont) { const recent = last(m) >= keyOf(addDays(date, -7)) ? 0.8 : 0; push(m, fit(m, day, 2 + recent, 'continue'), 'continue', `${day.why}. Carry on with it.`); }
+  for (const m of cont) { const recent = last(m) >= keyOf(addDays(date, -7)) ? 0.8 : 0; push(m, fit(m, day, 2 + recent, 'continue'), 'continue', m.progress || m.minutes || (m.log || []).length ? `${day.why}. Carry on with it.` : `${day.why}. On your shelf, not started yet.`); }
   if (day.comfort > 0.5) for (const m of Object.values(s.media || {}).filter(m => m.status === 'done' && (m.flags?.comfort || m.flags?.rewatch) && m.score >= 7.5)) push(m, fit(m, day, 1 + day.comfort, 'comfort'), 'comfort', `${day.why}: a comfort ${M.kindOf(m.kind).one} (${tierText(m.score)})`);
   for (const r of M.rankPlanned(s, kinds, 60).filter(r => r.media.triage !== 'someday' && !(r.media.src === 'steam' && !r.media.triage))) push(r.media, fit(r.media, day, 1 + Math.max(-1, Math.min(2, r.score)), 'backlog'), 'backlog', `${day.why}. ${r.reason}.`);
   return { day, picks: out.sort((a, b) => b.sc - a.sc).slice(0, n).map(({ sc, ...p }) => p) };
+}
+/** Something in German for a free day: what you are on first, then the backlog. null on shift days, and once you have done 20 minutes today. */
+export function germanPick(s, date = new Date(), { kinds = null } = {}) {
+  const day = dayFor(date); if (day.late || !['off', 'leave', 'unknown'].includes(day.kind)) return null;
+  const all = Object.values(s.media || {}).filter(m => M.isGerman(m) && (!kinds || kinds.includes(m.kind))), t = keyOf(date);
+  const list = [...M.nowPlaying(s).filter(m => all.includes(m)), ...M.rankPlanned(s, kinds, 2000).map(r => r.media).filter(m => all.includes(m) && m.triage !== 'someday')];
+  const min = Math.min(45, day.min), m = list.find(x => x.kind !== 'movie' || (x.runtime || M.perUnit(x)) <= day.min + 15) || null;
+  return { day, any: all.length > 0, done: M.germanBetween(s, t, t).minutes >= 20, media: m, sitting: m ? sitting(m, m.kind === 'movie' ? day.min : min) : null };
 }
 /** The single pick for today (for Citrus's tile). */
 export const pickToday = (s, now = new Date()) => picksFor(s, now, { n: 1 }).picks[0] || null;

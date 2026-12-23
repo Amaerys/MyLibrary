@@ -45,7 +45,7 @@ export function posterCanvas(r, size = 1080) {
   const grd = g.createLinearGradient(0, 0, W, H); grd.addColorStop(0, '#12002a'); grd.addColorStop(0.55, '#0b0b16'); grd.addColorStop(1, '#00262b'); g.fillStyle = grd; g.fillRect(0, 0, W, H);
   g.globalAlpha = 0.08; g.fillStyle = '#fff'; for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? 3 : 0; x < W; x += 6) g.fillRect(x, y, 2, 2); g.globalAlpha = 1;   // halftone
   const font = (w, px) => `${w} ${px}px "Bricolage Grotesque", "Space Grotesk", system-ui, sans-serif`;
-  g.fillStyle = '#b8f03c'; g.font = font(800, size * 0.05); g.fillText('SUDACHI', W * 0.07, H * 0.075);
+  g.fillStyle = '#b8f03c'; g.font = font(800, size * 0.05); g.fillText('MYLIBRARY', W * 0.07, H * 0.075);
   g.fillStyle = '#ff2e88'; g.font = font(900, size * 0.2); g.fillText(r.label, W * 0.06, H * 0.22);
   g.fillStyle = '#fff'; g.font = font(700, size * 0.042); g.fillText(`${r.n} finished · ${r.hours}h · ${r.activeDays} days`, W * 0.07, H * 0.28);
   const tops = (r.best.length ? r.best : r.finished).slice(0, 9), cols = ['#b8f03c', '#ff2e88', '#21d4fd', '#ff7a1a', '#a77bff', '#ffb000'];
@@ -63,7 +63,7 @@ export function posterCanvas(r, size = 1080) {
   return c;
 }
 function savePoster(r) {
-  try { const c = posterCanvas(r); c.toBlob((b) => { if (!b) return toast('Could not draw the poster', 'err'); const a = h('a', { href: URL.createObjectURL(b), download: `sudachi-${r.key}.png` }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('Poster saved', 'ok'); }, 'image/png'); }
+  try { const c = posterCanvas(r); c.toBlob((b) => { if (!b) return toast('Could not draw the poster', 'err'); const a = h('a', { href: URL.createObjectURL(b), download: `mylibrary-${r.key}.png` }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('Poster saved', 'ok'); }, 'image/png'); }
   catch (e) { toast(e.message, 'err'); }
 }
 

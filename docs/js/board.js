@@ -2,17 +2,16 @@
 // beside every tab with what you'd otherwise switch tabs for — tonight's pick, the shelf with +1, the week as rings, what needs
 // you, up next, this week's finishes and quick actions — and it leaves out whatever the open tab already shows. Phones never
 // see it.
-import { h, toast, DAY_NAMES, fmtDate } from './util.js';
+import { h } from './util.js';
 import * as M from './media.js';
 import * as P from './picks.js';
 import * as CZ from './custom.js';
-import { ctx, S, up } from './bits.js';
+import { ctx, S } from './bits.js';
 import { coverEl, tierBadge, progressText } from './ui.js';
-import { weekRings, needsYou, ringSvg, plusMenu, STEP } from './today-ui.js';
-import { finishSheet, logSheet, addSheet } from './item-ui.js';
+import { weekRings, needsYou, ringSvg, plusMenu } from './today-ui.js';
+import { logSheet, addSheet, stepOn, STEP, STEP_L } from './item-ui.js';
 
 export const WIDE = '(min-width: 1600px)';
-const STEP_L = { show: '+1 ep', anime: '+1 ep', manga: '+1 ch', book: '+10 p', game: '+1 h', album: '+1 track' };
 /** Which blocks each tab hides because it shows them already. */
 const SKIP = { today: ['next', 'shelf', 'week', 'needs'], review: ['week', 'done'], backlog: [], library: [], more: [] };
 
@@ -26,7 +25,7 @@ function shelf() {
   const list = M.nowPlaying(S()).slice(0, 5); if (!list.length) return null;
   return card('bd-shelf', h('span', {}, 'On the shelf'), ...list.map(m => h('div', { class: 'bd-line' }, coverEl(m, 'xs'),
     h('button', { class: 'grow bd-lt', onClick: () => ctx.openItem(m.id) }, h('b', { class: 'small' }, M.shown(m)), h('span', { class: 'tiny dim' }, progressText(m) || M.statusWord(m.kind, m.status))),
-    STEP[m.kind] ? h('button', { class: 'btn sm', 'aria-label': `${STEP_L[m.kind]} on ${M.shown(m)}`, onClick: (e) => { const r = M.logProgress(S(), m.id, { n: STEP[m.kind] }); up(() => r.state); if (r.finished) finishSheet(m.id); else ctx.cheer(e.currentTarget); } }, STEP_L[m.kind]) : null)));
+    STEP[m.kind] ? h('button', { class: 'btn sm', 'aria-label': `${STEP_L[m.kind]} on ${M.shown(m)}`, onClick: (e) => stepOn(m.id, e.currentTarget) }, STEP_L[m.kind]) : null)));
 }
 function week() {
   const { rings, w } = weekRings(S(), new Date());

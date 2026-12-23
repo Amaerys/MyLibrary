@@ -41,7 +41,7 @@ export function makeRecord(f, now = Date.now()) {
     cover: f.cover ? safeUrl(f.cover) : '', src: f.src || 'manual', extId: f.extId ? String(f.extId) : '', malId: malIdOf(f), format: ['paper', 'ebook', 'audio'].includes(f.format) ? f.format : '',
     log: Array.isArray(f.log) ? f.log.slice(-500) : [], plays: Array.isArray(f.plays) ? f.plays.slice(-50) : [], quotes: Array.isArray(f.quotes) ? f.quotes.slice(-100) : [],
     startedAt: f.startedAt || '', finishedAt: f.finishedAt || '', droppedAt: f.droppedAt || '', minutes: Math.max(0, +f.minutes || 0), runtime: Math.max(0, Math.min(900, +f.runtime || 0)), length: Math.max(0, Math.min(2000, +f.length || 0)),
-    review: String(f.review || '').slice(0, 2000), pub: Math.max(0, Math.min(10, +f.pub || 0)), enChecked: !!f.enChecked, triage: ['want', 'someday', 'no'].includes(f.triage) ? f.triage : '', nudged: f.nudged || '', coverTried: f.coverTried || '',
+    review: String(f.review || '').slice(0, 2000), pub: Math.max(0, Math.min(10, +f.pub || 0)), enChecked: !!f.enChecked, triage: ['want', 'someday', 'no'].includes(f.triage) ? f.triage : '', lang: ['de', 'other'].includes(f.lang) ? f.lang : '', clubOn: /^\d{4}-\d\d-\d\d$/.test(f.clubOn || '') ? f.clubOn : '', nudged: f.nudged || '', coverTried: f.coverTried || '',
     ach: f.ach && typeof f.ach === 'object' ? { done: +f.ach.done || 0, total: +f.ach.total || 0 } : null, createdAt: f.createdAt || now, at: now };
   if (m.status === 'done' && !m.finishedAt && !IMPORTED.has(m.src)) m.finishedAt = today();   // imports without a date stay undated rather than becoming "today"
   if (m.status === 'doing' && !m.startedAt && !IMPORTED.has(m.src)) m.startedAt = today();
@@ -137,7 +137,14 @@ function foldTwin(a, b) {
 
 // ───────────────────────────── the shelf: progress, finishing, again, "still on this?"
 /** Minutes one unit of progress takes (an episode, a chapter, a page, an hour of play). */
-export function perUnit(m) { const k = kindOf(m.kind); if (m.kind === 'album') return m.runtime && m.total ? Math.max(1, Math.round(m.runtime / m.total)) : k.per; if (m.kind === 'show' || m.kind === 'anime') return m.runtime && m.runtime < 120 ? m.runtime : k.per; if (m.kind === 'movie') return m.runtime || k.per; return k.per; }
+export function perUnit(m) { const k = kindOf(m.kind); if (READ(m.kind) && isGerman(m)) return k.per * 2; if (m.kind === 'album') return m.runtime && m.total ? Math.max(1, Math.round(m.runtime / m.total)) : k.per; if (m.kind === 'show' || m.kind === 'anime') return m.runtime && m.runtime < 120 ? m.runtime : k.per; if (m.kind === 'movie') return m.runtime || k.per; return k.per; }
+/** One step back (a slip of the thumb): the progress and, when it was logged today, the log entry and its minutes too. */
+export function stepBack(s, id, n = 1) {
+  const m = s.media?.[id]; if (!m || !(m.progress > 0)) return s;
+  const log = [...(m.log || [])], i = log.length - 1, x = log[i], take = Math.min(n, m.progress);
+  if (x && x.d === today() && x.n > 0) { const left = Math.round((x.n - take) * 10) / 10; if (left > 0) log[i] = { ...x, n: left, m: Math.round((x.m || 0) * left / x.n) }; else log.splice(i, 1); }
+  return updateMedia(s, id, { progress: m.progress - take, log });
+}
 /** Move progress on: +n units (episodes, chapters, pages, hours) or to `to`. Logged for the week counts.
  *  Reaching the total finishes it (except games: playing more never "finishes" a game). → { state, finished } */
 export function logProgress(s, id, { n = 0, to = null, minutes = null, date = '' } = {}) {
@@ -178,6 +185,13 @@ export function stale(s, now = new Date()) {
   const t = keyOf(now);
   return rec(s.media).filter(m => m.status === 'doing').map(m => ({ m, last: lastActivity(m) })).filter(({ m, last }) => last && Math.round((fromKey(t) - fromKey(last)) / 86400000) >= (STALE_DAYS[m.kind] || 30))
     .sort((a, b) => a.last.localeCompare(b.last)).map(({ m, last }) => ({ ...m, idle: Math.round((fromKey(t) - fromKey(last)) / 86400000) }));
+}
+/** After a while away: the shelf in one sweep. What you are really on stays; the rest goes back (not started → the backlog,
+ *  started → on hold, with its progress). */
+export function tidyShelf(s, keep) {
+  const k = new Set(keep); let x = s;
+  for (const m of nowPlaying(s)) x = k.has(m.id) ? stillOn(x, m.id) : updateMedia(x, m.id, m.progress || (m.log || []).length || m.minutes ? { status: 'paused' } : { status: 'planned', triage: m.triage || 'want', startedAt: '' });
+  return x;
 }
 /** "Still on it": the nudge waits for another stretch. */
 export const stillOn = (s, id) => updateMedia(s, id, { nudged: today() });
@@ -243,7 +257,7 @@ export function between(s, from, to) {
       if (!f.d || f.d < from || f.d > to) continue;
       out.finished.push({ ...m, finishedOn: f.d, finishScore: f.score, again: f.again }); out.byKind[m.kind]++; out.days.add(f.d);
       if (m.kind === 'movie') { out.films++; out.minutes += m.runtime || kindOf('movie').per; }
-      else if (m.kind === 'book') out.books++; else if (m.kind === 'game') out.games++; else if (m.kind === 'show') out.shows++; else if (m.kind === 'anime') out.anime++; else if (m.kind === 'album') { out.albums++; out.minutes += m.runtime || (m.total || 10) * kindOf('album').per; } else out.manga++;
+      else if (m.kind === 'book') out.books++; else if (m.kind === 'game') out.games++; else if (m.kind === 'show') out.shows++; else if (m.kind === 'anime') out.anime++; else if (m.kind === 'album') { out.albums++; if (!(m.log || []).length) out.minutes += m.runtime || (m.total || 10) * kindOf('album').per; } else out.manga++;
     }
   }
   out.hours = Math.round(out.minutes / 6) / 10;
@@ -261,6 +275,36 @@ export function countLine(w) {
   if (w.pages && !w.books) bits.push(`${w.pages} pages`); if (w.albums) bits.push(p(w.albums, 'album')); if (w.games) bits.push(p(w.games, 'game') + ' done');
   const gh = Math.round(w.gameMinutes / 6) / 10; if (gh >= 0.5) bits.push(`${gh % 1 ? gh.toFixed(1) : gh}h played`);
   return bits.join(' · ');
+}
+
+// ───────────────────────────── in German: what you watch, read or play in German counts as study time
+const DE_TITLE = /\b(in german|auf deutsch|learn german|deutsch lernen|german for beginners)\b/i;
+/** Marked by you ('de'), or, while you have said nothing, a title that says so itself. Albums never count: background listening isn't study. */
+export const isGerman = (m) => !!m && m.kind !== 'album' && (m.lang === 'de' || (!m.lang && DE_TITLE.test(`${m.title} ${m.en || ''}`)));
+export const setGerman = (s, id, on) => updateMedia(s, id, { lang: on ? 'de' : 'other' });
+/** Minutes in German between two day keys → { minutes, days: {date: minutes} }: logged sittings, and a film's length on the day you finished it. */
+export function germanBetween(s, from, to) {
+  const days = {}; const add = (d, n) => { if (d && n > 0 && d >= from && d <= to) days[d] = (days[d] || 0) + n; };
+  for (const m of rec(s.media)) { if (!isGerman(m)) continue;
+    for (const x of m.log || []) add(x.d, +x.m || 0);
+    if (m.kind === 'movie') for (const f of finishesOf(m)) add(f.d, m.runtime || kindOf('movie').per); }
+  return { minutes: Object.values(days).reduce((a, b) => a + b, 0), days };
+}
+
+// ───────────────────────────── the book club: a book with a meeting date
+/** Books with a meeting ahead (or in the last two weeks, to ask for the next one), soonest first. */
+export function clubBooks(s, now = new Date()) {
+  const t = keyOf(now), back = keyOf(addDays(now, -14));
+  return rec(s.media).filter(m => m.kind === 'book' && m.clubOn && m.clubOn >= back && m.status !== 'dropped').sort((a, b) => a.clubOn.localeCompare(b.clubOn)).map(m => ({ ...m, past: m.clubOn < t }));
+}
+/** Pages to read today to be done by the meeting. weightOf(date): how much of a normal day it is (1; a shift day less, a day off more).
+ *  → { left, days, today, done } or null (no page count, or no meeting ahead) */
+export function clubPlan(m, now = new Date(), weightOf = () => 1) {
+  const t = keyOf(now); if (!m?.clubOn || m.clubOn < t || !m.total || m.status === 'done') return null;
+  const read = (m.log || []).filter(x => x.d === t).reduce((a, x) => a + Math.max(0, +x.n || 0), 0), left = Math.max(0, m.total - (m.progress || 0)) + read;
+  let sum = 0, days = 0; for (let d = startOfDay(now); keyOf(d) < m.clubOn || days === 0; d = addDays(d, 1)) { sum += weightOf(d); days++; if (days > 400) break; }
+  const day = Math.min(left, Math.ceil(left * weightOf(now) / sum));
+  return { left: left - read, days, today: day, more: Math.max(0, day - read), done: read >= day };
 }
 
 // ───────────────────────────── goals for the year (Sudachi's own reading/watching targets; a goal can link to a Citrus aim)
@@ -477,7 +521,7 @@ export function feedbackOf(s, kinds, now = new Date()) {
 }
 /** Shelf filter: free text, kinds, status, genre, tier floor, finish year, flags, sort. */
 export function filterShelf(list, { q = '', genre = '', min = 0, year = '', sort = 'recent', status = '', flag = '' } = {}) {
-  const nq = norm(q); let out = list.filter(m => (!nq || norm(`${m.title} ${m.orig} ${m.en} ${m.creator}`).includes(nq)) && (!genre || (m.genres || []).includes(genre)) && (!min || m.score >= min) && (!year || yearOf(m) === String(year)) && (!status || m.status === status) && (!flag || m.flags?.[flag] === true || (flag === 'recommend' && m.flags?.recommend === 'yes')));
+  const nq = norm(q); let out = list.filter(m => (!nq || norm(`${m.title} ${m.orig} ${m.en} ${m.creator}`).includes(nq)) && (!genre || (m.genres || []).includes(genre)) && (!min || m.score >= min) && (!year || yearOf(m) === String(year)) && (!status || m.status === status) && (!flag || (flag === 'german' && isGerman(m)) || m.flags?.[flag] === true || (flag === 'recommend' && m.flags?.recommend === 'yes')));
   const by = { recent: (a, b) => (b.finishedAt || lastActivity(b)).localeCompare(a.finishedAt || lastActivity(a)) || b.at - a.at, score: (a, b) => b.score - a.score || (b.finishedAt || '').localeCompare(a.finishedAt || ''), title: (a, b) => shown(a).localeCompare(shown(b)), year: (a, b) => b.year - a.year, added: (a, b) => (b.createdAt || 0) - (a.createdAt || 0), time: (a, b) => minutesOf(b) - minutesOf(a) }[sort];
   return by ? out.slice().sort(by) : out;
 }

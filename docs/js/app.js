@@ -29,7 +29,7 @@ import * as CV from './covers.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.8.0';
+export const VERSION = '1.9.0';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -76,7 +76,7 @@ async function boot() {
   window.addEventListener('online', () => { rt.online = true; renderSync(); setTimeout(() => { if (G.isSignedIn()) refreshAll(false); }, 1500); });   // back online: save what waited
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
   Object.assign(ctx, { S, update: (fn) => store.update(fn), sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), undoTo, cheer,
-    goals: () => rt.hub.goals || { aims: [] }, kinds: kindsOf, hasShifts: () => R.has(), signedIn: () => G.isSignedIn(), migrateNow, importSheet: (w) => IU.importSheet(w),
+    goals: () => rt.hub.goals || { aims: [] }, kinds: kindsOf, hasShifts: () => R.has(), signedIn: () => G.isSignedIn(), wasSignedIn: () => G.wasSignedIn(), syncing: () => rt.syncing, signIn, migrateNow, importSheet: (w) => IU.importSheet(w),
     openItem: (id) => IT.openItem(id), finish: (id) => IT.finishSheet(id), sync: () => refreshAll(true) });
   store.subscribe(() => { applyLook(); render(); publishSoon(); coversSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
@@ -140,7 +140,7 @@ function undoTo(before) { store.replaceState(before, { bump: true, exact: S() })
 /** The kind of day it is from Mandarin's shifts: {kind, label, text}. */
 function kindsOf(date) {
   try { const k = D.dayKind(date); return { kind: k.kind, label: D.KIND_LABEL[k.kind] || 'Day', text: k.shift?.status === 'work' ? D.shiftText(k.shift) : '' }; }
-  catch { return { kind: 'unknown', label: 'Rota not known', text: '' }; }
+  catch { return { kind: 'unknown', label: 'Rota not loaded', text: '' }; }
 }
 
 // Arriving from another app or a link: ?from=citrus shows "← Citrus"; ?do=<action> (or #view) jumps straight there.
@@ -180,6 +180,15 @@ function handleIncoming() {
   } catch (e) { console.warn('incoming', e); }
 }
 
+/** One sign-in for every button that offers it (the first screen, Your data, the Google card). */
+async function signIn(clientId = '') {
+  const id = clientId || S().settings.clientId, changed = id !== S().settings.clientId;
+  try {
+    if (changed) store.update(x => ({ ...x, settings: { ...x.settings, clientId: id } }), { remote: false });
+    if (changed || !G.ready()) await G.init(id);   // otherwise straight to Google: phones only open its window inside the tap
+    await G.signIn({ renew: G.wasSignedIn() }); toast('Signed in', 'ok'); refreshAll(true, { full: true });
+  } catch (e) { toast(e.message, 'err'); }
+}
 // Shown at the top of every screen when the Google session needs a tap to come back
 function authBanner() {
   if (!G.auth.needsSignIn || !rt.online) return null;
@@ -320,6 +329,7 @@ async function pullState(fromConflict = false) {
   const mass = lost.length >= Math.max(25, Math.ceil(had.length * 0.2));
   if (mass) backupBefore('mass-delete');
   store.replaceState(merged);
+  const now = Object.keys(merged.media || {}).length; if (!had.length && now) toast(`${now} title${now === 1 ? '' : 's'} back from your Drive`, 'ok');
   if (mass) massDeleteSheet(before, lost);
   if (got.salvaged || comparable(merged) !== comparable(remote)) { if (fromConflict) rt.saveDirty = true; else scheduleRemoteSave(); }
   rt.lastPull = Date.now();
@@ -359,7 +369,7 @@ async function refreshAllInner(manual, { full = false } = {}) {
   if (!G.isSignedIn()) { if (manual) toast(G.wasSignedIn() ? 'Google needs a tap to reconnect' : S().settings.clientId ? 'Sign in to Google in Settings' : 'Add your Google client ID in Settings'); render(); return; }
   if (!rt.online) { if (manual) toast('You are offline'); return; }
   if (rt.syncing) { if (manual) toast('Already syncing…'); return; }   // one sync at a time
-  rt.syncing = true; renderSync();
+  rt.syncing = true; renderSync(); if (!Object.keys(S().media || {}).length) render();   // a new phone says it is looking
   const root = S().settings.driveFolder, problems = [];
   const step = async (label, fn) => { try { await fn(); } catch (e) { problems.push(`${label}: ${e.message}`); } };
   const t0 = performance.now();
@@ -696,7 +706,7 @@ function cloudCard() {
       row(G.isSignedIn() ? !(rt.lastProblems || []).length : null, 'On your Drive', G.isSignedIn() ? `${G.ownTagged() ? 'MyLibrary’s folder found by its tag' : 'MyLibrary’s folder'} · 17 small files, only the changed ones are sent` : 'not connected'),
       row(G.isSignedIn() ? true : null, 'Backups', G.isSignedIn() ? 'one a day on Drive (the last 14), and one before every big change' : 'download one below'),
       row(true, 'Two devices at once', 'changes merge title by title; nothing is overwritten')),
-    h('div', { class: 'row wrap', style: { marginTop: '10px' } }, G.isSignedIn() ? h('button', { class: 'btn sm primary', onClick: () => refreshAll(true) }, '↻ Save & check now') : null, G.isSignedIn() ? h('button', { class: 'btn sm', onClick: backupsSheet }, '⟲ Backups') : null, h('button', { class: 'btn sm', onClick: downloadBackup }, '⬇ Download a copy')));
+    h('div', { class: 'row wrap', style: { marginTop: '10px' } }, G.isSignedIn() ? h('button', { class: 'btn sm primary', onClick: () => refreshAll(true) }, '↻ Save & check now') : h('button', { class: 'btn primary', onClick: () => signIn() }, G.wasSignedIn() ? 'Reconnect Google' : 'Sign in with Google'), G.isSignedIn() ? h('button', { class: 'btn sm', onClick: backupsSheet }, '⟲ Backups') : null, h('button', { class: 'btn sm', onClick: downloadBackup }, '⬇ Download a copy')));
 }
 function diagnosticsCard() {
   const s = S(), n = (f) => Object.values(s.media || {}).filter(f).length, conv = T.convertAll(s).sites;
@@ -731,7 +741,7 @@ function renderMore() {
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Google'),
     h('div', { class: 'small muted' }, 'Drive keeps MyLibrary in step on all your devices and with your other apps (My Apps › hub › sudachi), brings your shifts from Opus for the picks, and your aims from Citrus Plan.'),
     h('div', { class: 'row wrap', style: { marginTop: '8px' } },
-      signed ? h('button', { class: 'btn', onClick: () => { G.signOut(); saveWatch(null); render(); } }, 'Sign out') : h('button', { class: 'btn primary', onClick: async () => { try { if (cid.value.trim() !== s.settings.clientId) { store.update(x => ({ ...x, settings: { ...x.settings, clientId: cid.value.trim() } }), { remote: false }); } if (!G.ready() || cid.value.trim() !== s.settings.clientId) await G.init(cid.value.trim() || s.settings.clientId); await G.signIn({ renew: G.wasSignedIn() }); toast('Signed in', 'ok'); refreshAll(true, { full: true }); } catch (e) { toast(e.message, 'err'); } } }, G.wasSignedIn() ? 'Reconnect Google' : 'Sign in with Google'),
+      signed ? h('button', { class: 'btn', onClick: () => { G.signOut(); saveWatch(null); render(); } }, 'Sign out') : h('button', { class: 'btn primary', onClick: () => signIn(cid.value.trim()) }, G.wasSignedIn() ? 'Reconnect Google' : 'Sign in with Google'),
       signed ? h('button', { class: 'btn', onClick: () => refreshAll(true) }, '↻ Sync now') : null,
       signed ? h('button', { class: 'btn', onClick: backupsSheet }, '⟲ Daily backups') : null, signed ? h('button', { class: 'btn', onClick: repairSheet }, '🩺 Check Drive') : null),
     signed ? h('div', { class: 'small muted', style: { marginTop: '8px' } }, `${s.google.email || 'signed in'}${s.google.lastSync ? ` · last sync ${new Date(s.google.lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}`) : null,
@@ -756,7 +766,7 @@ function renderMore() {
   out.push(diagnosticsCard());
   return out;
 }
-function downloadBackup() { const blob = new Blob([store.exportJSON()], { type: 'application/json' }); const a = h('a', { href: URL.createObjectURL(blob), download: `sudachi-backup-${keyOf(new Date())}.json` }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+function downloadBackup() { const blob = new Blob([store.exportJSON()], { type: 'application/json' }); const a = h('a', { href: URL.createObjectURL(blob), download: `mylibrary-backup-${keyOf(new Date())}.json` }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 const ownKeys = () => { const out = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith('sudachi.')) out.push(k); } } catch {} return out; };
 function eraseSheet() {
   const signed = G.isSignedIn() || G.wasSignedIn();

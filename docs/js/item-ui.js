@@ -6,11 +6,37 @@ import * as C from './catalog.js';
 import * as CV from './covers.js';
 import { tierOf } from './tiers.js';
 import { ctx, S, up, field, pick, confirmBtn, undoToast } from './bits.js';
+import * as P from './picks.js';
 import { coverEl, tierBadge, tierPicker, progressText, bar } from './ui.js';
 
 const today = () => keyOf(new Date());
 const dmy = (k) => k ? fmtDate(fromKey(k)) : '';
-const STEPS = { show: [[1, '+1 ep'], [3, '+3']], anime: [[1, '+1 ep'], [3, '+3']], manga: [[1, '+1 ch'], [5, '+5']], book: [[10, '+10 p'], [30, '+30']], game: [[0.5, '+30 min'], [1, '+1 h'], [2, '+2 h']], album: [[1, '+1 track'], [5, '+5']] };
+const STEPS = { show: [[1, '+1 ep'], [3, '+3']], anime: [[1, '+1 ep'], [3, '+3']], manga: [[1, '+1 ch'], [5, '+5']], book: [[10, '+10 p'], [20, '+20']], game: [[0.5, '+30 min'], [1, '+1 h'], [2, '+2 h']], album: [[1, '+1 track'], [5, '+5']] };
+/** The one-tap step for each kind (a sitting's worth), used on every card. */
+export const STEP = { show: 1, anime: 1, manga: 1, book: 20, game: 1, album: 1 }, STEP_L = { show: '+1 ep', anime: '+1 ep', manga: '+1 ch', book: '+20 p', game: '+1 h', album: '+1 track' };
+/** One tap: move a title on, say where it is now, with Undo; the last step opens the finish sheet. */
+export function stepOn(id, el = null, n = 0) {
+  const m = S().media?.[id]; if (!m) return; const k = n || STEP[m.kind]; if (!k) return;
+  const before = S(), r = M.logProgress(before, id, { n: k }); up(() => r.state);
+  if (r.finished) return finishSheet(id);
+  ctx.cheer(el); undoToast(`${M.shown(m).slice(0, 60)} · ${progressText(S().media[id]) || STEP_L[m.kind]}`, before);
+}
+/** "🇩🇪 In German": what you watch, read or play in German counts as study time. Not for albums. */
+export function germanToggle(on, onChange) {
+  const b = h('button', { type: 'button', class: 'flag de', title: 'Its minutes count as German study', onClick: () => { on = !on; paint(); onChange(on); } });
+  const paint = () => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.textContent = `🇩🇪 In German${on ? ' ✓' : ''}`; };
+  paint(); return b;
+}
+/** The book club: when you meet, and how much to read a day until then (less on shift days, more on days off). */
+export function clubLine(m, now = new Date()) {
+  const p = M.clubPlan(m, now, P.dayWeight); if (!p) return '';
+  return !p.left ? 'You are done in time.' : p.done ? `Today’s pages are done. ${p.left} left, ${p.days} day${p.days === 1 ? '' : 's'} to go.` : `About ${p.more} pages today: ${p.left} left, ${p.days} day${p.days === 1 ? '' : 's'} to go, less on shift days.`;
+}
+function clubCard(m, set) {
+  const d = h('input', { type: 'date', value: m.clubOn || '', 'data-nodirty': '1', 'aria-label': 'Book club meets on', onChange: (e) => set({ clubOn: e.target.value }, e.target.value ? 'Book club date saved' : 'Book club date removed') });
+  return h('details', { class: 'card club', open: !!m.clubOn }, h('summary', {}, h('b', {}, 'Book club')), h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('span', { class: 'small' }, 'We meet on'), d, m.clubOn ? h('button', { class: 'btn ghost sm', onClick: () => set({ clubOn: '' }, 'Book club date removed') }, 'Clear') : null),
+    m.clubOn ? h('div', { class: 'small muted', style: { marginTop: '6px' } }, m.clubOn < today() ? 'That date has passed. Pick the next one, or clear it.' : clubLine(m) || (m.total ? '' : 'Add the page count in Edit details to get pages per day.')) : h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, 'Set the date and you get pages per day, planned around your shifts.'));
+}
 /** Flags: ♥ comfort, ↻ rewatchable, would recommend (separate from how much you enjoyed it). */
 export function flagsEl(flags, onChange) {
   const f = { comfort: !!flags?.comfort, rewatch: !!flags?.rewatch, recommend: flags?.recommend || '' };
@@ -42,15 +68,17 @@ export function openItem(id) {
     if (m.status === 'done') acts.push(h('button', { class: 'btn', onClick: () => { const before = S(); up(s => M.again(s, id)); undoToast(`Back on the shelf for another ${m.kind === 'book' || m.kind === 'manga' ? 'read' : m.kind === 'game' ? 'play' : 'watch'}`, before); paint(); } }, '↻ Again'));
     if (m.status === 'doing') acts.push(h('button', { class: 'btn ghost', onClick: () => set({ status: 'paused' }, 'On hold') }, '⏸ On hold'), h('button', { class: 'btn ghost', onClick: () => set({ status: 'dropped' }, 'Dropped') }, '✕ Drop'));
     const steps = m.status === 'doing' && STEPS[m.kind] ? h('div', { class: 'card it-prog' }, h('div', { class: 'title' }, m.kind === 'game' ? 'Log a session' : 'Move it on'),
-      h('div', { class: 'row wrap' }, m.kind !== 'game' ? h('button', { class: 'btn sm ghost', 'aria-label': 'One back', disabled: !(m.progress > 0), onClick: () => { up(s => M.updateMedia(s, id, { progress: Math.max(0, (m.progress || 0) - 1) })); paint(); } }, '−') : null,
+      h('div', { class: 'row wrap' }, m.kind !== 'game' ? h('button', { class: 'btn sm ghost', 'aria-label': 'One back', disabled: !(m.progress > 0), onClick: () => { up(s => M.stepBack(s, id)); paint(); } }, '−') : null,
         ...STEPS[m.kind].map(([n, l]) => h('button', { class: 'btn sm', onClick: (e) => { const r = M.logProgress(S(), id, { n }); up(() => r.state); if (r.finished) { close(); finishSheet(id); } else { ctx.cheer(e.currentTarget); paint(); } } }, l)),
         h('span', { class: 'grow' }), (() => { const inp = h('input', { type: 'number', min: '0', step: m.kind === 'game' ? '0.5' : '1', class: 'num', placeholder: m.kind === 'game' ? 'h' : 'to', 'aria-label': m.kind === 'game' ? 'Hours played' : 'Progress now' });
           return h('span', { class: 'row' }, inp, h('button', { class: 'btn sm', onClick: () => { if (inp.value === '') return; const r = m.kind === 'game' ? M.logProgress(S(), id, { n: +inp.value }) : M.logProgress(S(), id, { to: +inp.value }); up(() => r.state); if (r.finished) { close(); finishSheet(id); } else paint(); } }, 'Log')); })())) : null;
     const plays = M.finishesOf(m).filter(f => f.d || f.score);
     body.replaceChildren(titleBlock(m), h('div', { class: 'row wrap it-acts' }, ...acts), steps,
+      m.kind === 'album' ? null : h('div', { class: 'row wrap it-de' }, germanToggle(M.isGerman(m), (on) => { up(s => M.setGerman(s, id, on)); m = S().media[id]; }), h('span', { class: 'tiny dim grow' }, 'Its minutes count toward your German')),
       h('div', { class: 'card' }, h('div', { class: 'title' }, m.auto ? `Your tier (converted from ${M.SRC_NAME[m.src] || m.src}: ${m.srcRating}${m.srcScale === 5 ? '★' : `/${m.srcScale}`} — tap to set your own)` : 'Your tier'),
         tierPicker(m.score, (sc) => { up(s => M.updateMedia(s, id, { score: sc, auto: false })); m = S().media[id]; body.querySelector('.it-st')?.replaceWith(titleBlock(m).querySelector('.it-st')); }),
         h('div', { style: { marginTop: '10px' } }, flagsEl(m.flags, (f) => up(s => M.updateMedia(s, id, { flags: f }))))),
+      m.kind === 'book' && m.status !== 'done' && m.status !== 'dropped' ? clubCard(m, set) : null,
       m.status === 'planned' ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'In the backlog'), pick([['want', 'Want to'], ['someday', 'Someday'], ['no', 'Not for me']], m.triage, (t) => set({ triage: t }))) : null,
       h('div', { class: 'card' }, h('div', { class: 'kv' },
         ...[['Status', M.statusWord(m.kind, m.status)], m.startedAt && ['Started', dmy(m.startedAt)], m.finishedAt && ['Finished', `${dmy(m.finishedAt)}${m.startedAt && m.finishedAt >= m.startedAt ? ` · took ${Math.round((fromKey(m.finishedAt) - fromKey(m.startedAt)) / 86400000) + 1} days` : ''}`],
@@ -117,24 +145,27 @@ export function addSheet(prefill = {}) {
       if (!list.length) results.replaceChildren(h('div', { class: 'tiny dim' }, 'Nothing found online. You can still add it.'));
     } catch { results.replaceChildren(h('div', { class: 'tiny dim' }, 'The catalogue did not answer. You can still add it.')); } }, 450); };
   title.addEventListener('input', look);
+  let german = prefill.german ? true : null;   // null: not said, so a title that says "in German" decides
+  const deBox = h('div', { class: 'row wrap it-de' }), paintDe = () => deBox.replaceChildren(kind === 'album' ? null : germanToggle(german ?? M.isGerman({ kind, title: title.value }), (on) => { german = on; }));
+  title.addEventListener('input', () => { if (german === null) paintDe(); });
   const paintTier = () => tierBox.replaceChildren(status === 'done' ? field('Your tier', tierPicker(score, (v) => { score = v; })) : null);
   const save = () => {
     const t = title.value.trim(); if (!t) return toast('A title first', 'err');
     const from = chosen || base || {};
-    const f = { ...from, kind, title: t, creator: creator.value.trim() || from.creator || '', total: +total.value || from.total || 0, status, score, src: from.src && from.src !== 'wikidata' ? from.src : 'manual', extId: from.src && from.src !== 'wikidata' ? from.extId : '', triage: status === 'planned' ? 'want' : '' };
+    const f = { ...from, kind, title: t, creator: creator.value.trim() || from.creator || '', total: +total.value || from.total || 0, status, score, src: from.src && from.src !== 'wikidata' ? from.src : 'manual', extId: from.src && from.src !== 'wikidata' ? from.extId : '', triage: status === 'planned' ? 'want' : '', lang: german === null ? '' : german ? 'de' : 'other' };
     if (chosen?.orig && chosen.title !== chosen.orig) { f.orig = chosen.orig; f.en = chosen.title; f.title = chosen.orig; }
     const dup = M.findMedia(S(), f); if (dup) { close(); toast(`Already in your library: ${M.shown(dup)}`); ctx.openItem(dup.id); return; }
     const before = S(); up(s => M.addMedia(s, f)); close(); undoToast(`Added ${t}`, before);
   };
   if (prefill.creator) creator.value = prefill.creator;
   const { close } = ctx.sheet([h('h2', {}, 'Add a title'), prefill.from ? h('div', { class: 'tiny dim' }, `Shared from ${prefill.from}: nothing is saved until you tap Add.`) : null,
-    field('Kind', pick(M.KINDS.map(k => [k.id, `${k.emoji} ${k.name}`, k.color]), kind, (v) => { kind = v; look(); })),
-    field('Title', title, results),
+    field('Kind', pick(M.KINDS.map(k => [k.id, `${k.emoji} ${k.name}`, k.color]), kind, (v) => { kind = v; look(); paintDe(); })),
+    field('Title', title, results), deBox,
     field('Where it goes', pick([['planned', 'Backlog'], ['doing', 'On the shelf'], ['done', 'Finished']], status, (v) => { status = v; paintTier(); })),
     tierBox, h('details', { class: 'adv' }, h('summary', { class: 'small' }, 'More details'), field('', creator), field('', total)),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: save }, 'Add'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
   title.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
-  paintTier(); if (prefill.title) look();
+  paintTier(); paintDe(); if (prefill.title) look();
 }
 
 /** Edit a title's details. */
@@ -164,7 +195,7 @@ export function logSheet() {
   const { close } = ctx.sheet([h('h2', {}, 'Log something'),
     shelf.length ? h('div', { class: 'small muted' }, 'From the shelf:') : null,
     h('div', { class: 'list' }, ...shelf.slice(0, 10).map(m => h('div', { class: 'lrow static' }, coverEl(m, 'sm'), h('div', { class: 'grow' }, h('div', { class: 'lr-t' }, M.shown(m)), h('div', { class: 'lr-m' }, progressText(m) || M.statusWord(m.kind, m.status))),
-      STEPS[m.kind] ? h('button', { class: 'btn sm', onClick: (e) => { const [n] = STEPS[m.kind][0]; const r = M.logProgress(S(), m.id, { n }); up(() => r.state); if (r.finished) { close(); finishSheet(m.id); } else { ctx.cheer(e.currentTarget); toast(`${STEPS[m.kind][0][1]} · ${M.shown(m)}`, 'ok'); } } }, STEPS[m.kind][0][1]) : null,
+      STEPS[m.kind] ? h('button', { class: 'btn sm', onClick: (e) => { const row = e.currentTarget.closest('.lrow'), last = m.total && m.kind !== 'game' && (S().media[m.id]?.progress || 0) + STEP[m.kind] >= m.total; if (last) close(); stepOn(m.id, e.currentTarget); const now = S().media[m.id]; if (now) row.querySelector('.lr-m').textContent = progressText(now); } }, STEP_L[m.kind]) : null,
       h('button', { class: 'btn sm finish', onClick: () => { close(); finishSheet(m.id); } }, '✓')))),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); addSheet({ status: 'done' }); } }, '＋ I finished something new'), h('button', { class: 'btn', onClick: () => { close(); addSheet({ status: 'doing' }); } }, '▶ Started something'))]);
 }

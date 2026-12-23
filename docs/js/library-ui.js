@@ -34,7 +34,7 @@ export function renderLibrary() {
       sel('Genre', rt.genre, [['', 'Any genre'], ...genres.map(([g, n]) => [g, `${g} (${n})`])], 'genre'),
       sel('Tier at least', rt.min, [[0, 'Any tier'], ...TIERS.slice(0, 6).map(t => [t.min, `${t.id} or better`])], 'min'),
       sel('Finished in', rt.year, [['', 'Any year'], ...years.map(y => [y, y])], 'year'),
-      sel('Flag', rt.flag, [['', 'Any'], ['comfort', '♥ Comfort'], ['rewatch', '↻ Again-able'], ['recommend', '👍 Would recommend']], 'flag'),
+      sel('Flag', rt.flag, [['', 'Any'], ['comfort', '♥ Comfort'], ['rewatch', '↻ Again-able'], ['recommend', '👍 Would recommend'], ['german', '🇩🇪 In German']], 'flag'),
       filtersOn ? h('button', { class: 'btn sm ghost', onClick: () => set({ genre: '', min: 0, year: '', flag: '' }) }, 'Clear') : null)),
     list.length ? (rt.view === 'grid' ? h('div', { class: 'wall' }, ...list.slice(0, rt.limit).map(m => posterCard(m, { sub: m.status === 'done' ? (m.finishedAt ? m.finishedAt.slice(0, 4) : M.statusWord(m.kind, m.status)) : progressText(m) || M.statusWord(m.kind, m.status) })))
       : h('div', { class: 'card list lib-list' }, ...list.slice(0, rt.limit).map(m => listRow(m)))) : empty(rt.q ? `Nothing matches “${rt.q}”.` : 'Nothing with these filters.'),

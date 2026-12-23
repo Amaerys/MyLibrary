@@ -58,7 +58,7 @@ export function dayKind(date) {
   if (isNight(sh)) { let a = 0, b = 0; while (a < 14 && isNight(shiftOn(addDays(date, -(a + 1))))) a++; while (b < 14 && isNight(shiftOn(addDays(date, b + 1)))) b++; stretch = a + b + 1; }
   return { kind, shift: sh, afterNight, stretch, long: sh.status === 'work' && sh.end - sh.start >= 10 * H };
 }
-export const KIND_LABEL = { off: 'Day off', day: 'Day shift', evening: 'Evening shift', night: 'Night', 'first-night': 'First night', postnight: 'After a night', leave: 'Leave', unknown: 'Rota not known' };
+export const KIND_LABEL = { off: 'Day off', day: 'Day shift', evening: 'Evening shift', night: 'Night', 'first-night': 'First night', postnight: 'After a night', leave: 'Leave', unknown: 'Rota not loaded' };
 /** "D1 08:00–20:00" / "Off" — for chips and lines. */
 export function shiftText(sh) {
   if (sh.status !== 'work') return sh.status === 'leave' ? (sh.label || 'Leave') : sh.status === 'off' ? 'Off' : sh.status === 'other' ? (sh.label || sh.code || 'Away') : '?';
