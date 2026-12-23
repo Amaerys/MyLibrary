@@ -20,7 +20,7 @@ export async function syncListens({ loud = false } = {}) {
   const say = (t) => { rt.step = t; const el = document.getElementById('listenStep'); if (el) el.textContent = t; };
   rt.busy = true; rt.error = ''; say('Reading your plays…'); if (loud) ctx.render();
   try {
-    let led = start; const read = L.absorb(led, await L.fetchListens(led));
+    let led = start; const read = L.absorb(led, await L.fetchListens(led, { onStep: (n) => { if (n > 999) say(`Reading your plays… ${n.toLocaleString('en-GB')} so far`); } }));
     if (read.plays !== led.plays) { led = keep(read, led); if (!led) return; }
     let n = 0; const looked = await L.lookUp(led, { want: led.songs, most: loud ? 60 : 25, onStep: () => say(`Looking up albums… ${++n}`) }); if (looked !== led) { led = keep(looked, led); if (!led) return; }
     const r = L.bringIn(S()); if (Object.values(r.state.meta.listen.albums).some((a, i) => a.id !== Object.values(led.albums)[i]?.id)) up(() => r.state);

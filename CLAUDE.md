@@ -71,6 +71,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - No shifts: Opus must have written `shifts.json`; `roster.js`, `sudachi.shifts`.
 
 ## Changes
+- 1.17.1 (23/12/2026): a release is let in only when the app was really put away, not on the way to its next page (that one could show bare for a second); a long first reading of plays counts along.
 - 1.17.0 (23/12/2026): music you play. Settings › Music you play takes a ListenBrainz username (Pano Scrobbler and others send plays there; public, no key). `listens.js` holds the rules and the ledger (`meta.listen`: plays per album and song with its own cursor, one value, so two devices never add up): an album counts after 3 different songs (or half of a short one), singles never, a song without an album only on a sure match, titles that are there are linked and never changed, a deleted or undone one stays out. `listens-ui.js`: the card, the reading every half hour while open, the Played line. `brainz.js` asks ListenBrainz and MusicBrainz through `worker/index.js`, a small helper on Cloudflare (`/api/listens`, `/api/mb/…`, this app only, nothing stored), because both sites sometimes answer a web page with a browser check. Test: test/listens.mjs.
 - 1.16.1 (23/12/2026): an update never restarts the app while something shared or a link is open; the sign-out button says that it signs out of every app.
 - 1.16.0 (23/12/2026): updates taken whole or not at all; recommendations from Sudachi; the Seventies print drawings.

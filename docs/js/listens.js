@@ -61,10 +61,10 @@ export const isReady = (a, want) => !a.id && !single(a) && !a.i?.mix && songsOf(
 export class NoUser extends Error {}
 const page = async (user, q) => { const d = await ask(`listens?user=${encodeURIComponent(user)}&count=1000${q}`, `${LB}/user/${encodeURIComponent(user)}/listens?count=1000${q}`); if (!d) throw new NoUser('no such user'); return d.payload?.listens || []; };
 /** All plays not counted yet, oldest first or not at all: a first read that breaks off counts nothing, so nothing is missed. */
-export async function fetchListens(led, { pages = 60 } = {}) {
+export async function fetchListens(led, { pages = 60, onStep = () => {} } = {}) {
   const out = [];
-  if (!led.upTo) { let max = ''; for (let i = 0; i < pages; i++) { const l = await page(led.user, max && `&max_ts=${max}`); out.push(...l); if (l.length < 2) break; const m = Math.min(...l.map((x) => x.listened_at)); if (String(m) === String(max)) break; max = m; } }
-  else { let min = Math.max(0, led.upTo - OVERLAP); for (let i = 0; i < pages; i++) { const l = await page(led.user, `&min_ts=${min}`); out.push(...l); if (l.length < 2) break; const m = Math.max(...l.map((x) => x.listened_at)); if (m <= min) break; min = m; } }
+  if (!led.upTo) { let max = ''; for (let i = 0; i < pages; i++) { const l = await page(led.user, max && `&max_ts=${max}`); out.push(...l); onStep(out.length); if (l.length < 2) break; const m = Math.min(...l.map((x) => x.listened_at)); if (String(m) === String(max)) break; max = m; } }
+  else { let min = Math.max(0, led.upTo - OVERLAP); for (let i = 0; i < pages; i++) { const l = await page(led.user, `&min_ts=${min}`); out.push(...l); onStep(out.length); if (l.length < 2) break; const m = Math.max(...l.map((x) => x.listened_at)); if (m <= min) break; min = m; } }
   return out.map(readListen);
 }
 const credit = (l) => (l || []).map((a) => (a.name || a.artist?.name || '') + (a.joinphrase || '')).join('').trim().slice(0, 100);
