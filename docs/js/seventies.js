@@ -150,7 +150,9 @@ castle 🏺 🏰
 dragon 🐉`;
 const FOR = new Map(SIGNS.split('\n').flatMap((l) => { const [k, ...e] = l.split(' '); return e.map((x) => [x, k]); }));
 const bare = (e) => e.replace(/[\uFE0E\uFE0F]|[\u{1F3FB}-\u{1F3FF}]/gu, '');
+/** The names apps write in the files they share (Citrus contract, section 6), where the drawing has another key. */
+const NAMES = { open: 'out', edit: 'pen', trip: 'plane', night: 'moon', read: 'book', listen: 'headphones', speak: 'mic', write: 'pen', paper: 'page', backup: 'save' };
 /** The key for an emoji, or '' when nothing stands for it (then show a plain dot, or leave the emoji if a person typed it in a text). */
 export const keyOf = (emoji) => { const b = bare(String(emoji || '').trim()); return FOR.get(b) || FOR.get([...b][0] || '') || ''; };
 /** The drawing for a saved emoji or a key; a plain dot when nothing fits. */
-export const signSvg = (x, opt) => printSvg(Object.hasOwn(PRINT, x) ? x : keyOf(x) || 'dot', opt);
+export const signSvg = (x, opt) => printSvg(Object.hasOwn(PRINT, x) ? x : Object.hasOwn(NAMES, x) ? NAMES[x] : keyOf(x) || 'dot', opt);

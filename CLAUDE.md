@@ -49,7 +49,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - `makeRecord` in `media.js` rebuilds a title from known fields: a new field not added there is silently lost.
 - Never ask Google silently (`prompt=none`) from a tap: that was the sign-in that ended in nothing. Never pop up a Google window: phones lose its answer.
 - An edit made just before closing must outlive the page: that is `sudachi.dirty`, cleared only after a save lands.
-- Updates (`sw.js`, `updates.js`, the guard script in `index.html`; the same in all his apps): the app starts from the device; a new release is fetched whole in the background, then let in when nothing was touched, when the app goes away, or on Refresh. Clean-up touches only caches named `sudachi-…`, never the fonts, `localStorage` or IndexedDB (`test/sw.mjs`, `test/updates.mjs`). `startUpdates()` waits for Google's answer (`coming.finally`).
+- Updates (`sw.js`, `updates.js`, the guard script in `index.html`; the same in all his apps): the app starts from the device; a new release is fetched whole in the background, then let in when nothing was touched, when the app goes away, or on Refresh. Clean-up touches only caches named `sudachi-…`, never the fonts, `localStorage` or IndexedDB (`test/sw.mjs`, `test/updates.mjs`). `startUpdates()` waits for Google's answer (`coming.finally`), and never restarts an app opened by a link or a share (`used`, `test/shared.mjs`).
 - Cloudflare redirects /index.html to /. The service worker, manifest and shortcuts use `./` only: a cached redirect breaks opening offline (`test/cloudflare.mjs`).
 - On a weak signal each file used to wait 2.5 s in turn, one import level after another, about 10 s to start. `weakUntil` in `docs/sw.js` makes the first wait the only one.
 - Three or more untouched shelf titles are one "Tidy up", never one question per title (`SWEEP`). One step back must take the minutes out of the week too (`stepBack`).
@@ -71,6 +71,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - No shifts: Opus must have written `shifts.json`; `roster.js`, `sudachi.shifts`.
 
 ## Changes
+- 1.16.1 (23/12/2026): an update never restarts the app while something shared or a link is open; the sign-out button says that it signs out of every app.
 - 1.16.0 (23/12/2026): updates taken whole or not at all; recommendations from Sudachi; the Seventies print drawings.
 - 1.15.0 (23/12/2026): takes one file of chosen titles, with who recommended each; a remark and "to check" on a title.
 - 1.14.1 (23/12/2026): the shared Google sign-in; signed out, the button at the top says Sign in.
