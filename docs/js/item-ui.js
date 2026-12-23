@@ -85,7 +85,7 @@ export function openItem(id) {
           m.droppedAt && m.status === 'dropped' && ['Dropped', dmy(m.droppedAt)], plays.length > 1 && ['Finishes', plays.map(p => `${p.d ? dmy(p.d) : 'undated'}${p.score ? ` ${tierOf(p.score)?.id}` : ''}`).join(' · ')],
           M.minutesOf(m) && ['Time', `≈ ${fmtDur(M.minutesOf(m))}`], m.genres?.length && ['Genres', m.genres.join(', ')], m.pub && ['Public rating', `${m.pub}/10`], m.kind === 'game' && m.length && ['Length', `≈ ${m.length} h`],
           ['From', `${M.SRC_NAME[m.src] || m.src}${m.extId ? ` · ${m.extId}` : ''}`]].filter(Boolean).flatMap(([a, b]) => [h('b', {}, a), h('span', {}, String(b))]))),
-      h('div', { class: 'card' }, h('div', { class: 'title' }, 'Note'), h('textarea', { class: 'note', rows: 3, 'data-nodirty': '1', placeholder: 'What you thought (only here, never sent to Citrus)', value: m.review || '', onChange: (e) => { up(s => M.updateMedia(s, id, { review: e.target.value })); toast('Saved', 'ok'); } })),
+      h('div', { class: 'card' }, h('div', { class: 'title' }, 'Note'), h('textarea', { class: 'note', rows: 3, 'data-nodirty': '1', placeholder: 'What you thought, as long as you like', value: m.review || '', onChange: (e) => { up(s => M.setNote(s, id, e.target.value)); m = S().media[id]; toast('Saved', 'ok'); } }), h('div', { class: 'tiny dim' }, 'Private. Your journal in Citrus shows it too, unless you switch MyLibrary off there.')),
       (m.kind === 'book' || m.kind === 'manga') ? quotesCard(m, paint) : null,
       h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn ghost', onClick: () => { close(); editSheet(id); } }, '✎ Edit details'), h('button', { class: 'btn ghost', onClick: () => coverSheet(id) }, '🖼 Cover'), h('span', { class: 'grow' }),
         confirmBtn('Delete', () => { const before = S(); up(s => M.deleteMedia(s, id)); close(); undoToast(`Deleted ${M.shown(m)}`, before); })));
@@ -116,7 +116,7 @@ export function finishSheet(id) {
   const m = S().media?.[id]; if (!m) return;
   let score = m.auto ? 0 : m.score || 0, flags = { ...(m.flags || {}) };
   const date = h('input', { type: 'date', value: today(), max: today(), 'aria-label': 'Finished on' });
-  const note = h('textarea', { rows: 2, placeholder: 'A line about it (optional)', value: m.review || '', 'aria-label': 'Note' });
+  const note = h('textarea', { rows: 3, placeholder: 'What stayed with you (optional, as long as you like)', value: m.review || '', 'aria-label': 'Note' });
   const again = (m.plays || []).length;
   const { close } = ctx.sheet([h('div', { class: 'fin-head' }, coverEl(m, 'md'), h('div', {}, h('div', { class: 'stk t-lime' }, again ? 'Finished again!' : 'Finished!'), h('h2', {}, M.shown(m)), m.startedAt ? h('div', { class: 'tiny dim' }, `Started ${dmy(m.startedAt)}`) : null)),
     field('Finished on', date),

@@ -61,6 +61,11 @@ await sync(A.p); await A.p.evaluate(() => window.__sudachi.publish()); await sle
 const st = g.readJsonAt(['My Apps', 'hub', 'sudachi'], 'status.json');
 check(st?.app === 'sudachi' && st.contract === 2 && /this week/.test(st.summary) && st.extra.week.films === 1 && st.extra.now.some(n => n.title === 'Citrus Test Essay') && st.extra.goals.books.target === 24, `status.json: "${st?.summary}"`);
 check(!/private test (quote|review)/.test(JSON.stringify(st)), 'no notes or quotes in status.json');
+const fd = g.readJsonAt(['My Apps', 'hub', 'sudachi'], 'journal.json'), fr = fd?.entries.find(e => e.id === 'cf1');
+check(fd?.kind === 'journal-feed' && fr?.date === '2026-11-15' && fr.text === 'A private test review' && fr.stars === 4 && fr.title === 'Citrus Test Film · finished', 'journal.json: the note with its real date and stars');
+check(fd?.entries.some(e => /^cb2:q:/.test(e.id) && /“/.test(e.text)), 'journal.json: kept quotes');
+await A.p.evaluate(() => { const w = window.__sudachi; w.store.update(s => w.M.setNote(s, 'cf1', 'Changed my mind')); }); await A.p.evaluate(() => window.__sudachi.publish()); check(g.readJsonAt(['My Apps', 'hub', 'sudachi'], 'journal.json').entries.find(e => e.id === 'cf1').text === 'Changed my mind', 'an edit follows');
+await A.p.evaluate(() => { const w = window.__sudachi; w.store.update(s => w.M.setNote(w.M.removeQuote(s, 'cb2', s.media.cb2.quotes[0].id), 'cf1', '')); }); await A.p.evaluate(() => window.__sudachi.publish()); check(g.readJsonAt(['My Apps', 'hub', 'sudachi'], 'journal.json').entries.length === 0, 'deleted notes leave the journal, also the last one');
 check(!!g.readJsonAt(['My Apps', 'hub', 'sudachi'], 'state.json'), 'state.json in hub/sudachi');
 check(JSON.stringify(g.readJsonAt(['My Apps', 'hub', 'citrus'], 'state.json')) === JSON.stringify(citrusState), "Citrus's file is untouched");
 

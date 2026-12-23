@@ -41,7 +41,7 @@ export function makeRecord(f, now = Date.now()) {
     cover: f.cover ? safeUrl(f.cover) : '', src: f.src || 'manual', extId: f.extId ? String(f.extId) : '', malId: malIdOf(f), format: ['paper', 'ebook', 'audio'].includes(f.format) ? f.format : '',
     log: Array.isArray(f.log) ? f.log.slice(-500) : [], plays: Array.isArray(f.plays) ? f.plays.slice(-50) : [], quotes: Array.isArray(f.quotes) ? f.quotes.slice(-100) : [],
     startedAt: f.startedAt || '', finishedAt: f.finishedAt || '', droppedAt: f.droppedAt || '', minutes: Math.max(0, +f.minutes || 0), runtime: Math.max(0, Math.min(900, +f.runtime || 0)), length: Math.max(0, Math.min(2000, +f.length || 0)),
-    review: String(f.review || '').slice(0, 2000), pub: Math.max(0, Math.min(10, +f.pub || 0)), enChecked: !!f.enChecked, triage: ['want', 'someday', 'no'].includes(f.triage) ? f.triage : '', lang: ['de', 'other'].includes(f.lang) ? f.lang : '', clubOn: /^\d{4}-\d\d-\d\d$/.test(f.clubOn || '') ? f.clubOn : '', nudged: f.nudged || '', coverTried: f.coverTried || '',
+    review: String(f.review || ''), pub: Math.max(0, Math.min(10, +f.pub || 0)), enChecked: !!f.enChecked, triage: ['want', 'someday', 'no'].includes(f.triage) ? f.triage : '', lang: ['de', 'other'].includes(f.lang) ? f.lang : '', clubOn: /^\d{4}-\d\d-\d\d$/.test(f.clubOn || '') ? f.clubOn : '', nudged: f.nudged || '', coverTried: f.coverTried || '',
     ach: f.ach && typeof f.ach === 'object' ? { done: +f.ach.done || 0, total: +f.ach.total || 0 } : null, createdAt: f.createdAt || now, at: now };
   if (m.status === 'done' && !m.finishedAt && !IMPORTED.has(m.src)) m.finishedAt = today();   // imports without a date stay undated rather than becoming "today"
   if (m.status === 'doing' && !m.startedAt && !IMPORTED.has(m.src)) m.startedAt = today();
@@ -161,11 +161,15 @@ export function logProgress(s, id, { n = 0, to = null, minutes = null, date = ''
 }
 /** Put a title on the shelf ("currently on"). */
 export const start = (s, id) => updateMedia(s, id, { status: 'doing', startedAt: s.media?.[id]?.startedAt || today(), nudged: '' });
+/** Your note about a title. It gets the day you first wrote it, so the journal can show it there; editing keeps the day. */
+export function setNote(s, id, text) { const m = s.media?.[id]; return m ? updateMedia(s, id, { review: String(text || ''), reviewOn: String(text || '').trim() ? m.reviewOn || (m.review?.trim() ? noteDay(m) : today()) : '' }) : s; }
+/** The day a note belongs to: when it was written, or for older notes when the title was finished, dropped, started or added. */
+export function noteDay(m) { const ok = (d) => /^\d{4}-\d\d-\d\d$/.test(d || ''); return [m.reviewOn, m.finishedAt, m.plays?.length ? m.plays[m.plays.length - 1].d : '', m.droppedAt, m.startedAt].find(ok) || (m.createdAt || m.at ? keyOf(new Date(m.createdAt || m.at)) : ''); }
 /** Finish: date (today), score, flags, note. The start date is kept, so you can see how long it took. */
 export function finish(s, id, { date = '', score, flags, review } = {}) {
   const m = s.media?.[id]; if (!m) return s;
   const patch = { status: 'done', finishedAt: date || today() };
-  if (score !== undefined) patch.score = score; if (flags) patch.flags = flags; if (review !== undefined) patch.review = String(review).slice(0, 2000);
+  if (score !== undefined) patch.score = score; if (flags) patch.flags = flags; if (review !== undefined) { patch.review = String(review); if (patch.review.trim() && patch.review !== (m.review || '')) patch.reviewOn = patch.finishedAt; }
   if (m.total && m.kind !== 'game') patch.progress = m.total;
   return updateMedia(s, id, patch);
 }

@@ -16,6 +16,19 @@ export function datesOf(s, now = new Date()) {
   const last = keyOf(addDays(now, 400));
   return M.clubBooks(s, now).filter(m => !m.past && m.clubOn <= last).slice(0, 40).map(m => ({ id: `club-${m.id}`, title: `Book club: ${M.shown(m)}`.slice(0, 80), date: m.clubOn, kind: 'plan', lead: 3, url: `${SITE_URL}?do=shelf` }));
 }
+/** journal.json: your notes and kept quotes for the journal in Citrus, which only reads them. A file of its own, so nothing private
+ *  is ever in status.json. Real dates; change or delete one here and it follows there. */
+export const FEED_FILE = 'journal.json';
+export function buildFeed(s, now = new Date()) {
+  const entries = [], WORD = { done: 'finished', dropped: 'dropped' };
+  for (const m of Object.values(s.media || {})) {
+    if (!m || !m.id) continue; const name = M.shown(m), url = `${SITE_URL}?do=open&id=${encodeURIComponent(m.id)}`, text = String(m.review || '').trim(), day = M.noteDay(m);
+    if (text && day) entries.push({ id: m.id, date: day, at: m.at || 0, title: WORD[m.status] ? `${name} · ${WORD[m.status]}` : name, text, ...(m.score && !m.auto ? { stars: Math.max(0.5, Math.round(m.score) / 2) } : {}), url });
+    const days = {}; for (const q of m.quotes || []) if (q?.t && /^\d{4}-\d\d-\d\d$/.test(q.d || '')) (days[q.d] ||= []).push(q);
+    for (const [d, qs] of Object.entries(days)) entries.push({ id: `${m.id}:q:${d}`, date: d, at: m.at || 0, title: `${name} · ${qs.length > 1 ? 'quotes' : 'a quote'}`, text: qs.map(q => `“${q.t}”${q.p ? ` (p. ${q.p})` : ''}`).join('\n'), url });
+  }
+  return { app: 'sudachi', kind: 'journal-feed', contract: 1, updatedAt: now.toISOString(), entries: entries.sort((a, b) => b.date.localeCompare(a.date)) };
+}
 /** status.json for Citrus (HUB.md v2). */
 export function buildStatus(s, now = new Date()) {
   const t = keyOf(now), wk = M.thisWeek(s, now), mo = M.thisMonth(s, now), shelf = M.nowPlaying(s), old = M.stale(s, now), pick = P.pickToday(s, now), goals = M.goalsProgress(s, now);

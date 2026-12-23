@@ -29,7 +29,7 @@ import * as CV from './covers.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.9.0';
+export const VERSION = '1.10.0';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -144,7 +144,7 @@ function kindsOf(date) {
 }
 
 // Arriving from another app or a link: ?from=citrus shows "← Citrus"; ?do=<action> (or #view) jumps straight there.
-const DO = { today: ['today'], log: ['today', 'log'], add: ['today', 'add'], shelf: ['library', 'shelf'], library: ['library'], backlog: ['backlog'], dump: ['backlog', 'dump'], import: ['today', 'import'], review: ['review'], story: ['review', 'story'], year: ['review', 'year'], relay: ['more', 'relay'], search: ['today', 'search'] };
+const DO = { today: ['today'], open: ['library', 'open'], log: ['today', 'log'], add: ['today', 'add'], shelf: ['library', 'shelf'], library: ['library'], backlog: ['backlog'], dump: ['backlog', 'dump'], import: ['today', 'import'], review: ['review'], story: ['review', 'story'], year: ['review', 'year'], relay: ['more', 'relay'], search: ['today', 'search'] };
 function handleIncoming() {
   try {
     const q = new URLSearchParams(location.search);
@@ -172,6 +172,7 @@ function handleIncoming() {
     rt.handled = true; go(target[0], ['shelf', 'dump', 'story', 'year'].includes(target[1]) ? target[1] : undefined);
     const later = (fn) => setTimeout(fn, 300);
     if (target[1] === 'log') later(() => IT.logSheet());
+    else if (target[1] === 'open') later(() => { const id = q.get('id') || ''; if (S().media?.[id]) IT.openItem(id); else toast('That title is not in this library'); });
     else if (target[1] === 'add') later(() => IT.addSheet());
     else if (target[1] === 'import') later(() => IU.importSheet());
     else if (target[1] === 'search') later(() => openSearch());
@@ -481,6 +482,8 @@ function publishSoon() { clearTimeout(pubTimer); if (!G.isSignedIn() || !rt.onli
 async function publish() {
   if (!G.isSignedIn() || !rt.online) return;
   await G.writeOwnFile(S().settings.driveFolder, 'status.json', HUB.buildStatus(S(), new Date()), { omit: ['updatedAt'] });
+  // your notes for the journal in Citrus; once written it stays in step, also when the last note goes
+  const feed = HUB.buildFeed(S()), wrote = localStorage.getItem('sudachi.feed'); if (feed.entries.length || wrote) { await G.writeOwnFile(S().settings.driveFolder, HUB.FEED_FILE, feed, { omit: ['updatedAt'] }); if (!wrote) try { localStorage.setItem('sudachi.feed', '1'); } catch {} }
   rt.publishedAt = Date.now();
 }
 // Covers by themselves: titles without a picture get one from the catalogues, a few at a time in the background (only the
