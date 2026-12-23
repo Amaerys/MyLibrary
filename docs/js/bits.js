@@ -16,11 +16,18 @@ export function pick(options, value, onPick, cls = '') {
   for (const [v, label, color, title] of options) box.append(h('button', { type: 'button', dataset: { v: String(v) }, title: title || null, 'aria-label': title || null, style: color ? { '--c': color } : null, onClick: () => { paint(v); onPick(v); } }, label));
   paint(value); return box;
 }
+/** A small "?" that opens a line of explanation under it, and closes it again. Returns [button, text]; put them where they fit. */
+export function help(text, label = 'What is this?') {
+  const t = h('div', { class: 'help-t small muted', hidden: true }, text), b = h('button', { type: 'button', class: 'help-b', 'aria-label': label, 'aria-expanded': 'false', title: typeof text === 'string' ? text : label, onClick: (e) => { e.preventDefault(); e.stopPropagation(); t.hidden = !t.hidden; b.setAttribute('aria-expanded', String(!t.hidden)); } }, '?');
+  return [b, t];
+}
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 export const pctTxt = (v) => v == null ? '–' : `${Math.round(v * 100)}%`;
 export const confirmBtn = (label, fn, cls = 'btn danger') => { const b = h('button', { class: cls, type: 'button', onClick: () => { if (b.dataset.sure) fn(); else { b.dataset.sure = 1; b.textContent = 'Tap again to confirm'; setTimeout(() => { delete b.dataset.sure; b.textContent = label; }, 3000); } } }, label); return b; };
 /** "Done · Undo": put the state back exactly as it was before (holds on every device). */
-export const undoToast = (msg, before) => toast(msg, 'ok', { action: { label: 'Undo', run: () => ctx.undoTo(before) } });
+export const undoToast = (msg, before) => { const step = { msg, before, after: ctx.S() }; ctx.steps = [...(ctx.steps || []), step].slice(-30); return toast(msg, 'ok', { action: { label: 'Undo', run: () => undoStep(step) } }); };
+/** Take one change back: the newest (Ctrl+Z, the + menu) or the one a message offered. Only what that change touched goes back. */
+export function undoStep(step = (ctx.steps || []).at(-1)) { if (!step) return toast('Nothing to undo'); ctx.steps = (ctx.steps || []).filter(x => x !== step); ctx.undoTo(step.before, step.after); }
 export const todayKey = () => keyOf(now());
 
 /** Rows re-render and slide under the finger after a tick: a second tap within 600 ms is ignored. */

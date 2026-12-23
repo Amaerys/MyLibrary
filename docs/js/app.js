@@ -22,14 +22,16 @@ import * as LU from './library-ui.js';
 import * as BU from './backlog-ui.js';
 import * as VU from './review-ui.js';
 import * as IU from './import-ui.js';
+import * as GU from './german.js';
+import * as GP from './german-picks.js';
 import * as IT from './item-ui.js';
-import { ctx } from './bits.js';
+import { ctx, undoStep } from './bits.js';
 import { coverEl, showCovers, bareOnPage } from './ui.js';
 import * as CV from './covers.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.12.2';
+export const VERSION = '1.13.0';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -57,6 +59,7 @@ async function boot() {
   $('#btnSearch').addEventListener('click', () => openSearch());
   $('#btnLog')?.addEventListener('click', () => TU.plusMenu());   // the one + holds every way to add (calm screens, Zest 1.2.0)
   document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && !/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) { undoStep(); e.preventDefault(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable;
     if (e.key === 'Escape') { if (document.querySelector('.story')) return; const sr = document.querySelector('.search'); if (sr) { sr.remove(); e.stopImmediatePropagation(); return; } closeTopSheet(); return; }
@@ -64,7 +67,7 @@ async function boot() {
     if (e.key === '/' && !document.querySelector('.search')) { openSearch(); e.preventDefault(); return; }
     if (document.querySelector('.sheet-bg, .search, .story')) return;   // tab shortcuts never switch the page behind a sheet
     const tabs = CZ.visibleTabs(S());
-    if (/^[1-4]$/.test(e.key) && tabs[+e.key - 1]) { show(tabs[+e.key - 1]); e.preventDefault(); }
+    if (/^[1-5]$/.test(e.key) && tabs[+e.key - 1]) { show(tabs[+e.key - 1]); e.preventDefault(); }
     else if (e.key === 'r') { if (!rt.online) toast('Offline — MyLibrary syncs when you are back online'); else refreshAll(true); }
     else if (e.key === ',') show('more');
     else if (e.key === 'l') { IT.logSheet(); e.preventDefault(); }
@@ -77,7 +80,7 @@ async function boot() {
   window.addEventListener('online', () => { rt.online = true; renderSync(); CV.wake(); coversSoon(); setTimeout(() => { if (G.isSignedIn()) refreshAll(false); }, 1500); });   // back online: save what waited
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
   Object.assign(ctx, { S, update: (fn) => store.update(fn), sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), undoTo, cheer,
-    goals: () => rt.hub.goals || { aims: [] }, kinds: kindsOf, hasShifts: () => R.has(), signedIn: () => G.isSignedIn(), wasSignedIn: () => G.wasSignedIn(), syncing: () => rt.syncing, signIn, migrateNow, importSheet: (w) => IU.importSheet(w),
+    goals: () => rt.hub.goals || { aims: [] }, germanHub: () => rt.hub.german || null, kinds: kindsOf, hasShifts: () => R.has(), signedIn: () => G.isSignedIn(), wasSignedIn: () => G.wasSignedIn(), syncing: () => rt.syncing, signIn, migrateNow, importSheet: (w) => IU.importSheet(w),
     openItem: (id) => IT.openItem(id), finish: (id) => IT.finishSheet(id), sync: () => refreshAll(true) });
   store.subscribe(() => { applyLook(); render(); publishSoon(); coversSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
@@ -139,7 +142,7 @@ function cheer(from, big = false) {
   }
 }
 /** Undo to an earlier copy, so that it holds on every device (tombstones for what was added since, fresh times for what came back). */
-function undoTo(before) { store.replaceState(before, { bump: true, exact: S() }); render(); toast('Undone'); }
+function undoTo(before, after = null) { const now = S(); store.replaceState(after ? store.rollback(now, before, after) : before, { bump: true, exact: now }); render(); document.dispatchEvent(new Event('mylibrary-undone')); toast('Undone'); }
 /** The kind of day it is from Mandarin's shifts: {kind, label, text}. */
 function kindsOf(date) {
   try { const k = D.dayKind(date); return { kind: k.kind, label: D.KIND_LABEL[k.kind] || 'Day', text: k.shift?.status === 'work' ? D.shiftText(k.shift) : '' }; }
@@ -147,7 +150,7 @@ function kindsOf(date) {
 }
 
 // Arriving from another app or a link: ?from=citrus shows "← Citrus"; ?do=<action> (or #view) jumps straight there.
-const DO = { today: ['today'], open: ['library', 'open'], log: ['today', 'log'], add: ['today', 'add'], shelf: ['library', 'shelf'], library: ['library'], backlog: ['backlog'], dump: ['backlog', 'dump'], import: ['today', 'import'], review: ['review'], story: ['review', 'story'], year: ['review', 'year'], relay: ['more', 'relay'], search: ['today', 'search'] };
+const DO = { today: ['today'], open: ['library', 'open'], log: ['today', 'log'], add: ['today', 'add'], shelf: ['library', 'shelf'], library: ['library'], backlog: ['backlog'], german: ['german'], dump: ['backlog', 'dump'], import: ['today', 'import'], review: ['review'], story: ['review', 'story'], year: ['review', 'year'], relay: ['more', 'relay'], search: ['today', 'search'] };
 function handleIncoming() {
   try {
     const q = new URLSearchParams(location.search);
@@ -211,8 +214,8 @@ function backBar() {
   return h('div', { class: 'back-bar' }, h('a', { class: 'btn sm ghost', href: to[1] }, `← ${to[0]}`), h('button', { class: 'btn sm ghost', 'aria-label': 'Hide', onClick: () => { rt.fromCitrus = rt.fromMandarin = false; try { sessionStorage.removeItem('sudachi.fromCitrus'); } catch {} render(); } }, '✕'));
 }
 
-const VIEWS = ['today', 'library', 'backlog', 'review', 'more'];
-const VIEW_NAMES = { today: 'Today', library: 'Library', backlog: 'Backlog', review: 'Review', more: 'Settings' };
+const VIEWS = ['today', 'library', 'backlog', 'german', 'review', 'more'];
+const VIEW_NAMES = { today: 'Today', library: 'Library', backlog: 'Backlog', german: 'Deutsch', review: 'Review', more: 'Settings' };
 const OLD = { settings: 'more', shelf: 'library', mind: 'today' };
 /** Bottom tabs / rail in your order; hidden ones disappear (Settings › Customise). Today and Settings always stay. */
 function applyTabs(c) {
@@ -225,22 +228,25 @@ function go(view, part) {
   if (view === 'library' && part) LU.libraryPart(part);
   if (view === 'backlog' && part) BU.backlogPart(part);
   if (view === 'review' && part) VU.reviewPart(part);
-  show(view);
+  show(view, { top: !!part });
 }
-function show(view) {
+const scrolls = {};   // how far down each tab was, so coming back to one does not start at its top
+function show(view, { top = false } = {}) {
   view = OLD[view] || view;
   if (!VIEWS.includes(view)) view = 'today';
+  if (rt.shown) scrolls[rt.view] = window.scrollY;
+  const same = rt.shown && rt.view === view; rt.shown = true;
   document.documentElement.dataset.view = view;
   rt.view = view;
   for (const s of document.querySelectorAll('section.view')) s.classList.toggle('active', s.id === `view-${view}`);
   for (const b of document.querySelectorAll('nav.tabs button')) { b.classList.toggle('active', b.dataset.view === view); if (b.dataset.view === view) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
   history.replaceState(null, '', `#${view}`);
   render();
-  window.scrollTo(0, 0);
+  window.scrollTo(0, top || same ? 0 : scrolls[view] || 0);   // a tap on the tab you are on goes to its top
 }
 function render() {
   applyTabs(CZ.custom(S()));
-  const fn = { today: TU.renderToday, library: LU.renderLibrary, backlog: BU.renderBacklog, review: VU.renderReview, more: renderMore }[rt.view] || TU.renderToday;
+  const fn = { today: TU.renderToday, library: LU.renderLibrary, backlog: BU.renderBacklog, german: GU.renderGerman, review: VU.renderReview, more: renderMore }[rt.view] || TU.renderToday;
   const el = $(`#view-${rt.view}`); if (!el) return;
   const y = window.scrollY, act = document.activeElement, keep = ctx.refocus || (act && el.contains(act) && act.matches('input[type=search], .dump-in') ? (act.matches('.dump-in') ? '.dump-in' : `.${[...act.classList].find(c => /search|filter/.test(c)) || 'x'}`) : null);
   const caret = act?.selectionStart ?? null;
@@ -447,7 +453,8 @@ function saveHubCache() { try { localStorage.setItem(HUB_KEY, JSON.stringify(rt.
 /** Read Mandarin's shifts.json and Citrus's plan.json (goals) and — until the Library is taken over — Citrus's state (once). Read only. */
 async function syncHub() {
   const root = S().settings.driveFolder;
-  const [sh, pl] = await Promise.all([G.readOtherFile(root, 'mandarin', 'shifts.json').catch(() => null), G.readOtherFile(root, 'citrus', 'plan.json').catch(() => null)]);
+  const [sh, pl, yz] = await Promise.all([G.readOtherFile(root, 'mandarin', 'shifts.json').catch(() => null), G.readOtherFile(root, 'citrus', 'plan.json').catch(() => null), G.readOtherFile(root, 'yuzu', 'status.json').catch(() => null)]);
+  if (yz?.data) rt.hub.german = GP.cleanHub(yz.data);   // your level, from the deck you play in Yuzu (extra.levels)
   if (sh?.data) { if (R.set(sh.data)) { rt.hub.shiftsAt = sh.modifiedTime || ''; rt.hub.shiftsError = ''; } else rt.hub.shiftsError = 'Opus’s shifts.json could not be read'; }
   else rt.hub.shiftsError = 'Opus has not published shifts.json yet';
   if (pl?.data && isObj(pl.data)) { rt.hub.goals = cleanGoals(pl.data.goals); rt.hub.goalsAt = pl.modifiedTime || ''; rt.hub.goalsError = pl.data.goals ? '' : 'Citrus’s plan.json has no goals yet'; }
@@ -574,7 +581,7 @@ function closeTopSheet() {
   bg.remove(); return true;
 }
 function shortcutsSheet() {
-  const rows = [['1 – 4', 'Today, Library, Backlog, Review (in your tab order)'], [',', 'Settings'], ['/', 'Search your library'], ['l', 'Log something'], ['a', 'Add a title'], ['d', 'Brain dump'], ['i', 'Import'], ['r', 'Sync with Google now'], ['← →', 'move through a story'], ['Esc', 'close the top sheet, the story or the search'], ['?', 'this list']];
+  const rows = [['1 – 5', 'Your tabs, in your order'], [',', 'Settings'], ['/', 'Search your library'], ['l', 'Log something'], ['a', 'Add a title'], ['d', 'Brain dump'], ['i', 'Import'], ['r', 'Sync with Google now'], ['← →', 'move through a story'], ['Ctrl Z', 'undo the last change'], ['Esc', 'close the top sheet, the story or the search'], ['?', 'this list']];
   sheet([h('h2', {}, 'Keyboard shortcuts'), h('div', { class: 'kv keys' }, rows.flatMap(([k, v]) => [h('kbd', {}, k), h('span', {}, v)]))]);
 }
 // Back button closes the top sheet: one history entry guards all open sheets.
@@ -616,7 +623,7 @@ function preRestore() { if (rt.preRestore) return rt.preRestore; try { return JS
 function keepPreRestore() { const snap = { at: Date.now(), state: S() }; rt.preRestore = snap; try { localStorage.setItem(PRE_KEY, JSON.stringify(snap)); return true; } catch { return false; } }
 function dropPreRestore() { rt.preRestore = null; try { localStorage.removeItem(PRE_KEY); } catch {} }
 /** Draw every main screen off-page; a state that throws anywhere is rolled back before anyone sees an empty app. */
-function smokeRender() { for (const fn of [TU.renderToday, LU.renderLibrary, BU.renderBacklog, VU.renderReview]) fn(); HUB.buildStatus(S(), new Date()); }
+function smokeRender() { for (const fn of [TU.renderToday, LU.renderLibrary, BU.renderBacklog, GU.renderGerman, VU.renderReview]) fn(); HUB.buildStatus(S(), new Date()); }
 const when = (t) => t ? new Date(t).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'unknown date';
 const RESTORE = 'sudachi.restore';   // a Drive file id, for this visit only: it survives the trip to Google's sign-in
 /** Citrus › Backup sends you here with its dated file of every app: the usual preview, and nothing changes before you choose. */

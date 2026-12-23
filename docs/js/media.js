@@ -41,7 +41,7 @@ export function makeRecord(f, now = Date.now()) {
     cover: f.cover ? safeUrl(f.cover) : '', src: f.src || 'manual', extId: f.extId ? String(f.extId) : '', malId: malIdOf(f), format: ['paper', 'ebook', 'audio'].includes(f.format) ? f.format : '',
     log: Array.isArray(f.log) ? f.log.slice(-500) : [], plays: Array.isArray(f.plays) ? f.plays.slice(-50) : [], quotes: Array.isArray(f.quotes) ? f.quotes.slice(-100) : [],
     startedAt: f.startedAt || '', finishedAt: f.finishedAt || '', droppedAt: f.droppedAt || '', minutes: Math.max(0, +f.minutes || 0), runtime: Math.max(0, Math.min(900, +f.runtime || 0)), length: Math.max(0, Math.min(2000, +f.length || 0)),
-    review: String(f.review || ''), pub: Math.max(0, Math.min(10, +f.pub || 0)), enChecked: !!f.enChecked, triage: ['want', 'someday', 'no'].includes(f.triage) ? f.triage : '', lang: ['de', 'other'].includes(f.lang) ? f.lang : '', clubOn: /^\d{4}-\d\d-\d\d$/.test(f.clubOn || '') ? f.clubOn : '', nudged: f.nudged || '', coverTried: f.coverTried || '',
+    review: String(f.review || ''), pub: Math.max(0, Math.min(10, +f.pub || 0)), enChecked: !!f.enChecked, triage: ['want', 'someday', 'no'].includes(f.triage) ? f.triage : '', lang: ['de', 'other'].includes(f.lang) ? f.lang : '', deOn: /^\d{4}-\d\d-\d\d$/.test(f.deOn || '') ? f.deOn : '', clubOn: /^\d{4}-\d\d-\d\d$/.test(f.clubOn || '') ? f.clubOn : '', nudged: f.nudged || '', coverTried: f.coverTried || '',
     ach: f.ach && typeof f.ach === 'object' ? { done: +f.ach.done || 0, total: +f.ach.total || 0 } : null, createdAt: f.createdAt || now, at: now };
   if (m.status === 'done' && !m.finishedAt && !IMPORTED.has(m.src)) m.finishedAt = today();   // imports without a date stay undated rather than becoming "today"
   if (m.status === 'doing' && !m.startedAt && !IMPORTED.has(m.src)) m.startedAt = today();
@@ -288,13 +288,13 @@ export function countLine(w) {
 const DE_TITLE = /\b(in german|auf deutsch|learn german|deutsch lernen|german for beginners)\b/i;
 /** Marked by you ('de'), or, while you have said nothing, a title that says so itself. Albums never count: background listening isn't study. */
 export const isGerman = (m) => !!m && m.kind !== 'album' && (m.lang === 'de' || (!m.lang && DE_TITLE.test(`${m.title} ${m.en || ''}`)));
-export const setGerman = (s, id, on) => updateMedia(s, id, { lang: on ? 'de' : 'other' });
+export const setGerman = (s, id, on) => updateMedia(s, id, { lang: on ? 'de' : 'other', deOn: '' });
 /** Minutes in German between two day keys → { minutes, days: {date: minutes} }: logged sittings, and a film's length on the day you finished it. */
 export function germanBetween(s, from, to) {
   const days = {}; const add = (d, n) => { if (d && n > 0 && d >= from && d <= to) days[d] = (days[d] || 0) + n; };
-  for (const m of rec(s.media)) { if (!isGerman(m)) continue;
-    for (const x of m.log || []) add(x.d, +x.m || 0);
-    if (m.kind === 'movie') for (const f of finishesOf(m)) add(f.d, m.runtime || kindOf('movie').per); }
+  for (const m of rec(s.media)) { if (!isGerman(m)) continue; const since = m.deOn || '';   // seen before in another language: only from this day on
+    for (const x of m.log || []) if (x.d >= since) add(x.d, +x.m || 0);
+    if (m.kind === 'movie') for (const f of finishesOf(m)) if (f.d >= since) add(f.d, m.runtime || kindOf('movie').per); }
   return { minutes: Object.values(days).reduce((a, b) => a + b, 0), days };
 }
 
@@ -528,7 +528,7 @@ export function feedbackOf(s, kinds, now = new Date()) {
 }
 /** Shelf filter: free text, kinds, status, genre, tier floor, finish year, flags, sort. */
 export function filterShelf(list, { q = '', genre = '', min = 0, year = '', sort = 'recent', status = '', flag = '' } = {}) {
-  const nq = norm(q); let out = list.filter(m => (!nq || norm(`${m.title} ${m.orig} ${m.en} ${m.creator}`).includes(nq)) && (!genre || (m.genres || []).includes(genre)) && (!min || m.score >= min) && (!year || yearOf(m) === String(year)) && (!status || m.status === status) && (!flag || (flag === 'german' && isGerman(m)) || m.flags?.[flag] === true || (flag === 'recommend' && m.flags?.recommend === 'yes')));
+  const nq = norm(q), words = nq.split(' '); let out = list.filter(m => (!nq || words.every(w => norm(`${m.title} ${m.orig} ${m.en} ${m.creator} ${(m.genres || []).join(' ')} ${m.year || ''}`).includes(w))) && (!genre || (m.genres || []).includes(genre)) && (!min || m.score >= min) && (!year || yearOf(m) === String(year)) && (!status || m.status === status) && (!flag || (flag === 'german' && isGerman(m)) || m.flags?.[flag] === true || (flag === 'recommend' && m.flags?.recommend === 'yes')));
   const by = { recent: (a, b) => (b.finishedAt || lastActivity(b)).localeCompare(a.finishedAt || lastActivity(a)) || (b.createdAt || 0) - (a.createdAt || 0) || shown(a).localeCompare(shown(b)), score: (a, b) => b.score - a.score || (b.finishedAt || '').localeCompare(a.finishedAt || ''), title: (a, b) => shown(a).localeCompare(shown(b)), year: (a, b) => b.year - a.year, added: (a, b) => (b.createdAt || 0) - (a.createdAt || 0), time: (a, b) => minutesOf(b) - minutesOf(a) }[sort];
   return by ? out.slice().sort(by) : out;
 }

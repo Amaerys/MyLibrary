@@ -75,8 +75,9 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T19:30:00+03:00', 'sudac
   const prev = await p.locator('#view-backlog .dump-prev').innerText(); check(/already/.test(prev), 'brain dump preview marks what you already have');
   await p.click('#view-backlog .dump button:has-text("Add 2")'); await sleep(400);
   s = await state0(p); check(Object.values(s.media).some(m => m.title === 'Test Dumped Book' && m.kind === 'book' && m.status === 'planned'), 'brain dump lands in the backlog');
-  check(/From Steam/.test(await p.locator('#view-backlog').innerText()), 'Steam pile to sort');
-  await p.click('#view-backlog .steam .tri:has-text("Unplayed Test Game") button:has-text("Want to")'); await sleep(300);
+  check(/Steam games? to sort/.test(await p.locator('#view-backlog').innerText()), 'Steam pile to sort');
+  await p.click('#view-backlog .steam-line'); await sleep(250); for (let i = 0; i < 5 && !/Unplayed Test Game/.test(await p.locator('.sheet .tri1-t').innerText()); i++) { await p.click('.sheet .tri1 button:has-text("Skip this one")'); await sleep(150); }
+  await p.click('.sheet .tri1-b button:has-text("Want to play")'); await sleep(300); if (await p.locator('.sheet').count()) await p.keyboard.press('Escape'); await sleep(200);
   s = await state0(p); check(s.media.g2.triage === 'want', 'sorted a Steam game: want to');
   await p.screenshot({ path: `${shots}/${w}-${ui}-backlog-after.png`, fullPage: true });
   // Review + story

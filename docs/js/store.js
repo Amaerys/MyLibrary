@@ -314,6 +314,22 @@ export function replaceState(s, { bump = false, exact = null } = {}) {
 /** Undo the last restore (the copy from just before it), or false when there is nothing to undo. */
 export function undoReplace() { if (!beforeReplace) return false; const b = beforeReplace; beforeReplace = null; replaceState(b, { bump: true, exact: state }); beforeReplace = null; return true; }
 
+/** The state with one change taken back: every title, setting or list that differs between `before` and `after` returns to `before`;
+ *  whatever else happened since (another device's titles, a cover found) stays. Store it with replaceState(…, { bump, exact }). */
+export function rollback(cur, before, after) {
+  const next = { ...cur };
+  for (const coll of Object.keys(RECORD_MAPS)) {
+    const b = before[coll] || {}, a = after[coll] || {}, c = { ...(cur[coll] || {}) }; if (b === a) continue;
+    for (const id of new Set([...Object.keys(b), ...Object.keys(a)])) if (b[id] !== a[id]) { if (b[id]) c[id] = b[id]; else delete c[id]; }
+    next[coll] = c;
+  }
+  for (const field of ['settings', 'meta']) {
+    const b = before[field] || {}, a = after[field] || {}, c = { ...(cur[field] || {}) };
+    for (const k of new Set([...Object.keys(b), ...Object.keys(a)])) if (!same(b[k], a[k])) { if (b[k] === undefined) delete c[k]; else c[k] = b[k]; }
+    next[field] = c;
+  }
+  return next;
+}
 export function exportJSON() { return JSON.stringify(state, null, 2); }
 
 export function newId(prefix = '') { return prefix + uid(); }

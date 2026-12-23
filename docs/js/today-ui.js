@@ -9,7 +9,7 @@ import * as M from './media.js';
 import * as P from './picks.js';
 import * as C from './catalog.js';
 import * as CZ from './custom.js';
-import { ctx, S, up, undoToast, plural } from './bits.js';
+import { ctx, S, up, undoToast, undoStep, plural } from './bits.js';
 import { coverEl, posterCard, row, progressText, tierBadge, empty, sticker } from './ui.js';
 import { finishSheet, addSheet, logSheet, stepOn, whereSheet, canPlace, STEP, STEP_L } from './item-ui.js';
 import { germanCard, germanWeek } from './german.js';
@@ -24,6 +24,7 @@ export function plusMenu() {
   const opt = (icon, label, sub, fn) => h('button', { class: 'pm-opt', onClick: go(fn) }, h('span', { class: 'pm-i', 'aria-hidden': 'true' }, icon), h('span', { class: 'grow' }, h('b', {}, label), h('span', { class: 'tiny dim' }, sub)));
   const { close } = ctx.sheet([h('h2', {}, 'Add or log'),
     h('div', { class: 'pm-list' },
+      ctx.steps?.length ? opt('↶', 'Undo', ctx.steps.at(-1).msg, () => undoStep()) : null,
       opt('✚', 'Log', 'Something you finished, or how far you got', logSheet),
       opt('＋', 'Add a title', 'Look it up and put it on the shelf or the backlog', () => addSheet()),
       opt('🧠', 'Brain dump', 'Type a list of things you want to get to', () => ctx.go('backlog', 'dump')),
@@ -89,7 +90,7 @@ export function needsYou(s, now = new Date()) {
   }
   for (const g of M.goalsProgress(s, now)) { const gap = Math.floor(g.expected - g.done); if (gap >= 1) { const k = g.kind === 'all' ? { name: 'titles', emoji: '✦' } : M.kindOf(g.kind); out.push({ id: `goal:${g.kind}`, w: 60 + Math.min(gap, 12) * 3, icon: k.emoji, title: `${gap} ${gap === 1 ? (k.one || k.name).toLowerCase() : k.name.toLowerCase()} behind your goal`, sub: `${g.done} of ${g.target} this year`, act: 'Pick one', run: () => ctx.go('backlog') }); } }
   const since = keyOf(new Date(now.getTime() - 14 * 864e5));
-  for (const m of Object.values(s.media || {})) if (m.status === 'done' && !m.score && (m.finishedAt || '') >= since) out.push({ id: `rate:${m.id}`, w: 40, icon: '★', title: `Give ${M.shown(m)} a tier`, sub: `finished ${fmtDate(m.finishedAt)}`, act: 'Rate', run: () => ctx.openItem(m.id) });
+  for (const m of Object.values(s.media || {})) if (m.status === 'done' && !m.score && (m.finishedAt || '') >= since) out.push({ id: `rate:${m.id}`, w: 40, icon: '★', title: `Give ${M.shown(m)} a tier`, sub: `finished ${fmtDate(fromKey(m.finishedAt))}`, act: 'Rate', run: () => ctx.openItem(m.id) });
   if (ctx.signedIn && !ctx.signedIn() && !ctx.wasSignedIn()) out.push({ id: 'cloud', w: 30, icon: '☁️', title: 'Only on this device', sub: 'sign in to keep a copy on your Drive', act: 'Sign in', run: () => ctx.signIn() });
   const tri = M.toTriage(s).length; if (tri) out.push({ id: 'triage', w: 20 + Math.min(tri, 30), icon: '🎮', title: `${plural(tri, 'Steam game')} to sort`, sub: 'want to play, someday or no', act: 'Sort', run: () => ctx.go('backlog') });
   return out.sort((a, b) => b.w - a.w);
@@ -117,7 +118,7 @@ function decideSheet(id) {
   const go = (fn) => () => { close(); fn(); };
   const { close } = ctx.sheet([h('h2', {}, `Still on ${M.shown(m)}?`), h('p', { class: 'small muted' }, progressText(m) || M.statusWord(m.kind, m.status)),
     h('div', { class: 'row wrap sh-foot' },
-      h('button', { class: 'btn primary', onClick: go(() => { up(s => M.stillOn(s, id)); toast('Kept on the shelf'); }) }, 'Still on it'),
+      h('button', { class: 'btn primary', onClick: go(() => { const b = S(); up(s => M.stillOn(s, id)); undoToast('Kept on the shelf', b); }) }, 'Still on it'),
       h('button', { class: 'btn finish', onClick: go(() => finishSheet(id)) }, '✓ Finished'),
       h('button', { class: 'btn ghost', onClick: go(() => { const b = S(); up(s => M.updateMedia(s, id, { status: 'paused' })); undoToast('On hold', b); }) }, 'On hold'),
       h('button', { class: 'btn ghost', onClick: go(() => { const b = S(); up(s => M.updateMedia(s, id, { status: 'dropped' })); undoToast('Dropped', b); }) }, 'Drop'))]);
@@ -184,14 +185,12 @@ export function renderToday() {
   const day = res.day;
   const head = h('div', { class: 'td-head' }, h('h1', {}, 'Today'), h('div', { class: 'td-sub' }, h('span', { class: 'tt-date' }, h('b', {}, DAY_NAMES[now.getDay()]), ` ${fmtDate(now)}`), day.kind === 'unknown' && !R.has() ? null : h('span', { class: `daychip d-${day.kind}` }, day.label)));
   const top = res.picks[rt.pickAt % Math.max(1, res.picks.length)], sweep = M.stale(s, now).length >= SWEEP;
-  const more = { up: () => upRow(res), comfort: comfortRow, discover: discoverRow, goals: goalsCard };
-  const folded = c.today.rows.order.filter(id => more[id] && on(id)).map(id => safe(id, more[id])).filter(Boolean);
-  return [head,
-    on('nudge') && sweep ? safe('back', () => backCard(s, now)) : null,
-    on('pick') ? safe('pick', () => pickCard(res)) : null,
-    on('german') ? safe('german', () => germanCard(now, top?.id)) : null,
-    on('shelf') ? safe('shelf', shelfRow) : null,
-    on('week') ? safe('week', weekCard) : null,
-    on('nudge') ? safe('nudge', needsCard) : null,
-    folded.length ? h('details', { class: 'td-more', open: rt.moreOpen || null, onToggle: (e) => { rt.moreOpen = e.currentTarget.open; } }, h('summary', {}, h('span', {}, 'More for today'), h('span', { class: 'tiny dim' }, 'up next, comfort picks, discover, goals')), ...folded) : null];
+  // every block in your order (Settings › Customise › Today). Up next, comfort, discover and goals stand together in one fold, where the first of them is.
+  const blocks = { pick: () => pickCard(res), german: () => germanCard(now, top?.id), shelf: shelfRow, week: weekCard, nudge: needsCard }, more = { up: () => upRow(res), comfort: comfortRow, discover: discoverRow, goals: goalsCard };
+  const order = c.today.rows.order.filter(on), folded = order.filter(id => more[id]).map(id => safe(id, more[id])).filter(Boolean), out = []; let put = false;
+  for (const id of order) {
+    if (blocks[id]) out.push(safe(id, blocks[id]));
+    else if (!put && folded.length) { put = true; out.push(h('details', { class: 'td-more', open: rt.moreOpen || null, onToggle: (e) => { rt.moreOpen = e.currentTarget.open; } }, h('summary', {}, h('span', {}, 'More for today'), h('span', { class: 'tiny dim' }, 'up next, comfort picks, discover, goals')), ...folded)); }
+  }
+  return [head, on('nudge') && sweep ? safe('back', () => backCard(s, now)) : null, ...out];
 }

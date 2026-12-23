@@ -80,13 +80,13 @@ export function openItem(id) {
   const paint = () => {
     m = S().media?.[id]; if (!m) { close(); return; }
     const acts = [];
-    if (m.status === 'planned' || m.status === 'paused' || m.status === 'dropped') acts.push(h('button', { class: 'btn primary', onClick: () => { up(s => M.start(s, id)); ctx.cheer(); toast(`On the shelf: ${M.shown(m)}`, 'ok'); paint(); } }, m.status === 'planned' ? '▶ Start' : '▶ Back on the shelf'));
+    if (m.status === 'planned' || m.status === 'paused' || m.status === 'dropped') acts.push(h('button', { class: 'btn primary', onClick: () => { const b = S(); up(s => M.start(s, id)); ctx.cheer(); undoToast(`On the shelf: ${M.shown(m)}`, b); paint(); } }, m.status === 'planned' ? '▶ Start' : '▶ Back on the shelf'));
     if (m.status !== 'done') acts.push(h('button', { class: 'btn finish', onClick: () => { close(); finishSheet(id); } }, '✓ Finished'));
     if (m.status === 'done') acts.push(h('button', { class: 'btn', onClick: () => { const before = S(); up(s => M.again(s, id)); undoToast(`Back on the shelf for another ${m.kind === 'book' || m.kind === 'manga' ? 'read' : m.kind === 'game' ? 'play' : 'watch'}`, before); paint(); } }, '↻ Again'));
     if (m.status === 'doing') acts.push(h('button', { class: 'btn ghost', onClick: () => set({ status: 'paused' }, 'On hold') }, '⏸ On hold'), h('button', { class: 'btn ghost', onClick: () => set({ status: 'dropped' }, 'Dropped') }, '✕ Drop'));
     const steps = m.status === 'doing' && STEPS[m.kind] ? h('div', { class: 'card it-prog' }, h('div', { class: 'title' }, m.kind === 'game' ? 'Log a session' : 'Move it on'),
-      h('div', { class: 'row wrap' }, m.kind !== 'game' ? h('button', { class: 'btn sm ghost', 'aria-label': 'One back', disabled: !(m.progress > 0), onClick: () => { up(s => M.stepBack(s, id)); paint(); } }, '−') : null,
-        ...STEPS[m.kind].map(([n, l]) => h('button', { class: 'btn sm', onClick: (e) => { const r = M.logProgress(S(), id, { n }); up(() => r.state); if (r.finished) { close(); finishSheet(id); } else { ctx.cheer(e.currentTarget); paint(); } } }, l)),
+      h('div', { class: 'row wrap' }, m.kind !== 'game' ? h('button', { class: 'btn sm ghost', 'aria-label': 'One back', disabled: !(m.progress > 0), onClick: () => { const b = S(); up(s => M.stepBack(s, id)); undoToast(`One back: ${progressText(S().media[id]) || M.shown(m)}`, b); paint(); } }, '−') : null,
+        ...STEPS[m.kind].map(([n, l]) => h('button', { class: 'btn sm', onClick: (e) => { const b = S(), r = M.logProgress(b, id, { n }); up(() => r.state); if (r.finished) { close(); finishSheet(id); } else { ctx.cheer(e.currentTarget); undoToast(progressText(S().media[id]) || l, b); paint(); } } }, l)),
         h('span', { class: 'grow' }), (() => { const inp = h('input', { type: 'number', min: '0', step: m.kind === 'game' ? '0.5' : '1', class: 'num', placeholder: m.kind === 'game' ? 'h' : 'to', 'aria-label': m.kind === 'game' ? 'Hours played' : 'Progress now', inputmode: m.kind === 'game' ? 'decimal' : 'numeric', enterkeyhint: 'done', 'data-nodirty': '1' });
           const log = () => { if (inp.value === '') return; const n = +inp.value; if (m.kind !== 'game' && m.total && n >= m.total) close(); placeAt(id, n); paint(); };
           inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); log(); } });
@@ -110,11 +110,13 @@ export function openItem(id) {
         confirmBtn('Delete', () => { const before = S(); up(s => M.deleteMedia(s, id)); close(); undoToast(`Deleted ${M.shown(m)}`, before); })));
   };
   paint();
+  const again = () => { if (body.isConnected) paint(); else document.removeEventListener('mylibrary-undone', again); };
+  document.addEventListener('mylibrary-undone', again);   // Undo while this sheet is open shows here too
 }
 function quotesCard(m, again) {
   const inp = h('textarea', { rows: 2, placeholder: 'A line worth keeping', 'data-nodirty': '1', 'aria-label': 'Quote' });
   return h('div', { class: 'card' }, h('div', { class: 'title' }, `Quotes${m.quotes?.length ? ` (${m.quotes.length})` : ''}`),
-    ...(m.quotes || []).slice().reverse().slice(0, 12).map(q => h('div', { class: 'quote' }, h('div', { class: 'small' }, `“${q.t}”`), h('div', { class: 'tiny dim' }, [q.p ? `p. ${q.p}` : '', dmy(q.d)].filter(Boolean).join(' · '), h('button', { class: 'btn sm ghost', 'aria-label': 'Remove quote', onClick: () => { up(s => M.removeQuote(s, m.id, q.id)); again(); } }, '✕')))),
+    ...(m.quotes || []).slice().reverse().slice(0, 12).map(q => h('div', { class: 'quote' }, h('div', { class: 'small' }, `“${q.t}”`), h('div', { class: 'tiny dim' }, [q.p ? `p. ${q.p}` : '', dmy(q.d)].filter(Boolean).join(' · '), h('button', { class: 'btn sm ghost', 'aria-label': 'Remove quote', onClick: () => { const b = S(); up(s => M.removeQuote(s, m.id, q.id)); undoToast('Quote removed', b); again(); } }, '✕')))),
     inp, h('button', { class: 'btn sm', style: { marginTop: '6px' }, onClick: () => { if (!inp.value.trim()) return; up(s => M.addQuote(s, m.id, { text: inp.value, page: m.progress || 0 })); again(); } }, '＋ Keep it'));
 }
 

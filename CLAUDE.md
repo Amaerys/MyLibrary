@@ -7,7 +7,7 @@ The owner's media logger: books, comics and manga, games, anime, films, series, 
 Plain ES modules in `docs/`, no build step, no dependencies.
 - `docs/index.html`: the shell, look applied before first paint, viewport (`interactive-widget` keeps sheets above the keyboard). `docs/css/app.css`: everything visual; newest rules at the end.
 - `docs/js/app.js`: start, tabs, sheets, search, sync loop, backups, Settings, deep links (`?do=`), `VERSION`.
-- `media.js`: records and every rule about them (add, `logProgress`, finish, tidy, German, book club, imports). Pure. `tiers.js`: the S to F scale. `picks.js`: what fits today or tonight. `day.js`, `roster.js`: shifts from Opus. `german.js`: German card and fixed ideas.
+- `media.js`: records and every rule about them (add, `logProgress`, finish, tidy, German, book club, imports). Pure. `tiers.js`: the S to F scale. `picks.js`: what fits today or tonight. `day.js`, `roster.js`: shifts from Opus. `german.js`: the Deutsch tab, its card on Today and the weekly strip; `german-picks.js` (pure): level, what suits, why; `german-list.js`: the checked titles (`CHECKED` = when; every entry says level, voice or text, why, and where with cost and region: `any`, `sa` checked in Saudi Arabia, `dach` only there). Loaded only when needed.
 - `today-ui.js` (Today, the + menu), `item-ui.js` (title sheet, `stepOn`, `whereSheet`, finish, add, edit), `library-ui.js`, `backlog-ui.js`, `review-ui.js` with `review.js`, `import-ui.js`, `board.js` (the column on screens of 1600 px and up), `ui.js`, `bits.js`.
 - `store.js` (state, clean-up, merge), `devstore.js` (IndexedDB, two slots), `cloudparts.js` (the split on Drive), `google.js` (sign-in and Drive), `hub.js` (what Citrus reads), `migrate.js` (once, from Citrus).
 - `catalog.js`, `covers.js` (look-ups), `relay.js` (Steam and MyAnimeList through the owner's Apps Script; script text in `RELAY_SCRIPT`), `share.js` (links shared to the app).
@@ -16,6 +16,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 ## 3. Run, test, release
 - Look at it: `cd docs && python3 -m http.server 8080`, open http://localhost:8080/.
 - Test: `bash test/all.sh`. It must pass before every release. Browser tests need Playwright (path at the top of `test/helpers.mjs`), pin the clock (`page.clock.install`) and run in Asia/Riyadh. `test/taps.mjs` guards the short paths, `test/cloud.mjs` breaks sync on purpose: keep it green.
+- No browser at hand? Push a work branch and open `https://mylibrary.citrusgrove.dev/lab?ref=<commit>&w=390&h=830&seed=month&at=2026-12-23T21:30&run=basics` in any browser (`/lab`, not `/lab.html`). It runs that commit in a sandboxed frame with made-up titles and storage of its own, and prints the checks in `test/lab/basics.js`. Also `view=<tab>`, `net=on`, other sizes (1280x800 Deck, 800x1280 tablet, 1920x900). `test/sudachi.mjs`, `v19.mjs` and `german.mjs` need Node only.
 - Release: raise `VERSION` in `docs/js/app.js` and `version` in `package.json`, run `sh scripts-bump.sh` (writes the module list and cache name into `docs/sw.js`; without it devices keep old files), commit, push to main. Cloudflare Workers Builds deploys every push to main (Worker `mylibrary`, `wrangler.jsonc`).
 - Check: on GitHub open the latest commit and look for the "Workers Builds" check; then Settings in the app shows the version.
 - Go back: Cloudflare > the Worker > Deployments > Rollback, or `git revert` and push.
@@ -24,8 +25,10 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 ## 4. Data
 - Device: localStorage `sudachi.state.v1` (small libraries; `sudachi.state.inIdb` set means it lives only in IndexedDB), `sudachi.state.v1.bak`, `sudachi.state.corrupt.<time>`, `sudachi.preRestore`. IndexedDB `sudachi`, two slots written in turn. Others: `sudachi.dirty` (not on Drive yet), `sudachi.shifts`, `sudachi.hub`, `sudachi.ui`, `sudachi.libview`, `sudachi.addkind`, `sudachi.google*` and `sudachi.drive.*`.
 - Drive: the folder tagged `appProperties.citrusApp = sudachi`: `state.json` (settings, goals, deletions, edit times) and `media-00.json` to `media-15.json` (titles). Every file carries a revision (`rev`) and a fingerprint (`h`); only changed parts travel. A single old `state.json` is still read. `backups/` keeps the newest 14 days, and a copy before risky steps.
-- A title: `{id, kind, title, orig, en, status: planned|doing|done|paused|dropped, score 0 to 10 in halves, auto, srcRating, srcScale, flags, progress, total, log: [{d, n, m}], plays, quotes, review, reviewOn, lang, clubOn, triage, startedAt, finishedAt, src, extId, at}`. `at` is the edit time that decides merges.
+- A title: `{id, kind, title, orig, en, status: planned|doing|done|paused|dropped, score 0 to 10 in halves, auto, srcRating, srcScale, flags, progress, total, log: [{d, n, m}], plays, quotes, review, reviewOn, lang, deOn (German counts only from that day: seen before in another language), clubOn, triage, startedAt, finishedAt, src, extId, at}`. `at` is the edit time that decides merges.
 - One owner per kind of data: all media here. Read, never written: Opus `shifts.json`, Citrus `plan.json` (`goals.aims`; a media goal can link to one) and once Citrus `state.json`.
+- German level: `settings.deLevel` ('' = follow Yuzu, else A1). Yuzu's level is read from its `status.json` › `extra.levels` (Yuzu 2.7 and later): of the German decks played in order, the one with most lines started; `current` is the level. Titles hidden from the list are `meta.dismissed` `de:<id>`. On the device only: `sudachi.german` (chips), `sudachi.german.covers`.
+- Settings that an older copy does not know survive a merge as whole keys of `settings`; keys inside `settings.custom` do not. So a new choice gets its own key. `OLD=<folder of an older version> node test/german.mjs` runs that version's own merge against this one.
 - Citrus reads `status.json` (contract 2: summary, next, metrics, dates, actions, `drive.byTag`, `extra`) and `journal.json` (notes and kept quotes). `german-minutes` is today's minutes, `extra.german` = {today, week, days: last 14}; Citrus counts it as study. `?do=open&id=` opens a title.
 
 ## 5. Never change
@@ -33,7 +36,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - Folders are found by tag, never by path. Never rename or move a folder (Citrus does), never write into another app's folder.
 - `status.json` holds titles and counts only, never notes, reviews or quotes. Tests check it.
 - A score the owner sets is never overwritten. Imported ratings stay raw (`srcRating`, `srcScale`) and are converted by percentile (`auto: true`).
-- Every delete, bulk change and one-tap log has Undo (`ctx.undoTo(before)`, which holds on every device).
+- Every delete, bulk change and one-tap log has Undo (`undoToast(text, before)`: Undo in the message, Ctrl+Z, and at the top of the + menu; the last 30 steps; `store.rollback` takes back only what that step changed, on every device).
 - The repo is public: no real titles from the owner's lists, names or notes. `test/data/` is git-ignored. The Steam key lives only in the Apps Script's properties.
 - UI: plain English, dd/mm/yyyy, the week starts on Sunday. No daily limits, nothing that nags. The owner works 12-hour shifts, days and nights.
 
@@ -62,6 +65,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - No shifts: Opus must have written `shifts.json`; `roster.js`, `sudachi.shifts`.
 
 ## Changes
+- 1.13.0 (23/12/2026): Deutsch tab (German titles by level, close to what is rated highly); Undo everywhere; Today follows the order chosen in Customise for every block; "Needs you" no longer disappears after a title is finished without a tier; tabs keep their scroll place (tap the tab again for its top); the Library search also finds genre and year; Backlog starts with titles, Steam games are sorted one at a time in a sheet.
 - 1.11.0 (23/12/2026): tap "p. 120 / 340" to type where you are; Add a title opens ready to type and remembers the kind; the shelf's buttons fit above the tabs on a phone; Enter saves; sheets stay above the keyboard; faster start on a weak signal.
 - 1.10.0 (23/12/2026): notes and quotes go to `journal.json` for the journal in Citrus.
 - 1.9.0 (23/12/2026): real first screen, one tidy-up, evening picks, German as study time, book club dates.
