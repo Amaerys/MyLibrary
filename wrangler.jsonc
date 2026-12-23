@@ -1,5 +1,5 @@
 {
-  // MyLibrary (the media app) on Cloudflare Workers (static assets): the site is docs/, as it is.
+  // MyLibrary (the media app; repo Amaerys/MyLibrary) on Cloudflare Workers (static assets): the site is docs/, as it is.
   // Workers Builds deploys this repo on every push to main (no build command; deploy command: npx wrangler deploy).
   "name": "mylibrary",
   "compatibility_date": "2026-12-15",
