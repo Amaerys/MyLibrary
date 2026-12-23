@@ -69,7 +69,7 @@ export function flagsEl(flags, onChange) {
 const titleBlock = (m) => h('div', { class: 'it-head' }, coverEl(m, 'lg'), h('div', { class: 'grow' },
   h('h2', { class: 'it-title' }, M.shown(m)),
   m.orig && m.en ? null : m.orig && M.norm(m.orig) !== M.norm(m.title) ? h('div', { class: 'small muted' }, m.orig) : null,
-  h('div', { class: 'small muted' }, [M.kindOf(m.kind).art + ' ' + M.kindOf(m.kind).one, m.year || '', m.creator].filter(Boolean).join(' · ')),
+  h('div', { class: 'small muted' }, [M.kindOf(m.kind).art + ' ' + M.kindOf(m.kind).one, m.year || '', m.creator].filter(Boolean).join(' · ')), m.from ? h('div', { class: 'small' }, `Recommended by ${m.from}`) : null,
   h('div', { class: 'row wrap it-st' }, h('span', { class: `stchip s-${m.status}` }, M.statusWord(m.kind, m.status)), tierBadge(m.score, { auto: m.auto, big: true, src: m.src }), progressText(m) ? h('span', { class: 'small' }, progressText(m)) : null),
   bar(m)));
 
@@ -94,6 +94,7 @@ export function openItem(id) {
           return h('span', { class: 'row' }, inp, h('button', { class: 'btn sm', onClick: log }, 'Log')); })())) : null;
     const plays = M.finishesOf(m).filter(f => f.d || f.score);
     body.replaceChildren(titleBlock(m), h('div', { class: 'row wrap it-acts' }, ...acts), steps,
+      m.check || m.hint ? h('div', { class: 'card hintc' }, m.check ? h('div', { class: 'title' }, 'To check') : null, m.hint ? h('div', { class: 'small' }, m.hint) : null, m.check ? h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm primary', onClick: () => set({ check: false }, 'Checked') }, '✓ It is right'), h('button', { class: 'btn sm', onClick: () => { close(); editSheet(id); } }, '⟦pen⟧ Change it')) : null) : null,
       m.kind === 'album' ? null : h('div', { class: 'row wrap it-de' }, germanToggle(M.isGerman(m), (on) => { up(s => M.setGerman(s, id, on)); m = S().media[id]; }), h('span', { class: 'tiny dim grow' }, 'Its minutes count toward your German')),
       h('div', { class: 'card' }, h('div', { class: 'title' }, m.auto ? `Your tier (converted from ${M.SRC_NAME[m.src] || m.src}: ${m.srcRating}${m.srcScale === 5 ? '★' : `/${m.srcScale}`} — tap to set your own)` : 'Your tier'),
         tierPicker(m.score, (sc) => { up(s => M.updateMedia(s, id, { score: sc, auto: false })); m = S().media[id]; body.querySelector('.it-st')?.replaceWith(titleBlock(m).querySelector('.it-st')); }),
@@ -104,7 +105,7 @@ export function openItem(id) {
         ...[['Status', M.statusWord(m.kind, m.status)], m.startedAt && ['Started', dmy(m.startedAt)], m.finishedAt && ['Finished', `${dmy(m.finishedAt)}${m.startedAt && m.finishedAt >= m.startedAt ? ` · took ${Math.round((fromKey(m.finishedAt) - fromKey(m.startedAt)) / 86400000) + 1} days` : ''}`],
           m.droppedAt && m.status === 'dropped' && ['Dropped', dmy(m.droppedAt)], plays.length > 1 && ['Finishes', plays.map(p => `${p.d ? dmy(p.d) : 'undated'}${p.score ? ` ${tierOf(p.score)?.id}` : ''}`).join(' · ')],
           M.minutesOf(m) && ['Time', `≈ ${fmtDur(M.minutesOf(m))}`], m.genres?.length && ['Genres', m.genres.join(', ')], m.pub && ['Public rating', `${m.pub}/10`], m.kind === 'game' && m.length && ['Length', `≈ ${m.length} h`],
-          ['From', `${M.SRC_NAME[m.src] || m.src}${m.extId ? ` · ${m.extId}` : ''}`]].filter(Boolean).flatMap(([a, b]) => [h('b', {}, a), h('span', {}, String(b))]))),
+          ['Added from', `${M.SRC_NAME[m.src] || m.src}${m.extId ? ` · ${m.extId}` : ''}`]].filter(Boolean).flatMap(([a, b]) => [h('b', {}, a), h('span', {}, String(b))]))),
       h('div', { class: 'card' }, h('div', { class: 'title' }, 'Note'), h('textarea', { class: 'note', rows: 3, 'data-nodirty': '1', placeholder: 'What you thought, as long as you like', value: m.review || '', onChange: (e) => { up(s => M.setNote(s, id, e.target.value)); m = S().media[id]; toast('Saved', 'ok'); } }), h('div', { class: 'tiny dim' }, 'Private. Your journal in Citrus shows it too, unless you switch MyLibrary off there.')),
       (m.kind === 'book' || m.kind === 'manga') ? quotesCard(m, paint) : null,
       h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn ghost', onClick: () => { close(); editSheet(id); } }, '⟦pen⟧ Edit details'), h('button', { class: 'btn ghost', onClick: () => coverSheet(id) }, '⟦picture⟧ Cover'), h('span', { class: 'grow' }),
@@ -198,7 +199,7 @@ export function addSheet(prefill = {}) {
 export function editSheet(id) {
   const m = S().media?.[id]; if (!m) return;
   const inp = (k, label, type = 'text', extra = {}) => h('input', { type, value: m[k] ?? '', 'aria-label': label, ...extra });
-  const f = { title: inp('title', 'Title'), orig: inp('orig', 'Original title'), en: inp('en', 'English title'), creator: inp('creator', 'Creator'), year: inp('year', 'Year', 'number'), total: inp('total', 'Total', 'number'), runtime: inp('runtime', 'Minutes', 'number'), length: inp('length', 'Hours to finish', 'number'), cover: inp('cover', 'Cover image address', 'url'), genres: h('input', { type: 'text', value: (m.genres || []).join(', '), 'aria-label': 'Genres' }), startedAt: inp('startedAt', 'Started', 'date'), finishedAt: inp('finishedAt', 'Finished', 'date') };
+  const f = { from: inp('from', 'Recommended by', 'text', { maxlength: '60' }), hint: inp('hint', 'Remark', 'text', { maxlength: '300' }), title: inp('title', 'Title'), orig: inp('orig', 'Original title'), en: inp('en', 'English title'), creator: inp('creator', 'Creator'), year: inp('year', 'Year', 'number'), total: inp('total', 'Total', 'number'), runtime: inp('runtime', 'Minutes', 'number'), length: inp('length', 'Hours to finish', 'number'), cover: inp('cover', 'Cover image address', 'url'), genres: h('input', { type: 'text', value: (m.genres || []).join(', '), 'aria-label': 'Genres' }), startedAt: inp('startedAt', 'Started', 'date'), finishedAt: inp('finishedAt', 'Finished', 'date') };
   let kind = m.kind, status = m.status;
   const { close } = ctx.sheet([h('h2', {}, 'Edit details'),
     field('Kind', pick(M.KINDS.map(k => [k.id, `${k.art} ${k.name}`, k.color]), kind, (v) => { kind = v; })),
@@ -207,10 +208,10 @@ export function editSheet(id) {
     field('By', f.creator), h('div', { class: 'grid2' }, field('Year', f.year), field(m.kind === 'game' ? 'Hours played (Steam fills it)' : m.kind === 'album' ? 'Tracks' : 'Episodes / pages / chapters', f.total)),
     h('div', { class: 'grid2' }, field(m.kind === 'movie' || m.kind === 'album' ? 'Running time (min)' : 'Minutes per episode', f.runtime), field('Hours to finish (games)', f.length)),
     h('div', { class: 'grid2' }, field('Started', f.startedAt), field('Finished', f.finishedAt)),
-    field('Genres (comma between)', f.genres), field('Cover image address', f.cover),
+    h('div', { class: 'grid2' }, field('Recommended by', f.from), field('Remark', f.hint)), field('Genres (comma between)', f.genres), field('Cover image address', f.cover),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => {
       if (!f.title.value.trim()) return toast('A title is needed', 'err');
-      const patch = { kind, status, title: f.title.value.trim(), orig: f.orig.value.trim(), en: f.en.value.trim(), creator: f.creator.value.trim(), year: +f.year.value || 0, total: +f.total.value || 0, runtime: +f.runtime.value || 0, length: +f.length.value || 0, cover: f.cover.value.trim(), genres: f.genres.value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 8), startedAt: f.startedAt.value, finishedAt: f.finishedAt.value };
+      const patch = { ...(f.from.value.trim() !== (m.from || '') ? { from: f.from.value.trim() } : {}), ...(f.hint.value.trim() !== (m.hint || '') ? { hint: f.hint.value.trim() } : {}), ...(m.check ? { check: false } : {}), kind, status, title: f.title.value.trim(), orig: f.orig.value.trim(), en: f.en.value.trim(), creator: f.creator.value.trim(), year: +f.year.value || 0, total: +f.total.value || 0, runtime: +f.runtime.value || 0, length: +f.length.value || 0, cover: f.cover.value.trim(), genres: f.genres.value.split(',').map(x => x.trim()).filter(Boolean).slice(0, 8), startedAt: f.startedAt.value, finishedAt: f.finishedAt.value };
       const before = S(); up(s => M.updateMedia(s, id, patch)); close(); undoToast('Saved', before);
     } }, 'Save'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
 }

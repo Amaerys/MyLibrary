@@ -4,10 +4,12 @@
 import { h, toast, keyOf, fmtDate, fromKey } from './util.js';
 import * as M from './media.js';
 import * as RL from './relay.js';
+import * as CH from './chosen.js';
 import { ctx, S, up, field, pick, undoToast, plural } from './bits.js';
 
 const relayUrl = () => S().meta?.relay || '';
 const SOURCES = [
+  ['chosen', '⟦two⟧', 'Titles you chose', 'The file mylibrary.json'],
   ['citrus', '⟦citrus⟧', 'Citrus', 'Your Library from Citrus Maxima, once'],
   ['imdb', '⟦movie⟧', 'IMDb', 'Ratings, watchlist or a dropped list (.csv)'],
   ['goodreads', '⟦book⟧', 'Goodreads', 'Library export (.csv)'],
@@ -19,7 +21,16 @@ const SOURCES = [
 export function importSheet(which = '') {
   if (which) return sourceSheet(which);
   const { close } = ctx.sheet([h('h2', {}, 'Import'), h('div', { class: 'small muted' }, 'Bring your lists in. Nothing is saved until you see what it will do, and every import can be undone. Ratings from other sites become your tiers by percentile (Settings › Your scale).'),
-    h('div', { class: 'srcs' }, ...SOURCES.map(([id, e, name, sub]) => h('button', { class: 'src', onClick: () => { close(); if (id === 'citrus') ctx.migrateNow(); else sourceSheet(id); } }, h('span', { class: 'src-e' }, e), h('b', {}, name), h('small', {}, sub))))]);
+    h('div', { class: 'srcs' }, ...SOURCES.map(([id, e, name, sub]) => h('button', { class: 'src', onClick: () => { close(); if (id === 'citrus') ctx.migrateNow(); else if (id === 'chosen') chosenFile(); else sourceSheet(id); } }, h('span', { class: 'src-e' }, e), h('b', {}, name), h('small', {}, sub))))]);
+}
+/** One file of chosen titles: every title with a tick, then in together, with Undo. */
+function chosenFile() { const inp = h('input', { type: 'file', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; inp.remove(); if (f) chosenSheet(await f.text()); } }); document.body.append(inp); inp.click(); }
+export function chosenSheet(raw) {
+  const r = CH.readChosen(raw); if (r.error) return toast(r.error, 'err');
+  const fate = new Map(r.items.map(i => [i.id, CH.fateOf(S(), i)])), on = new Set(r.items.filter(i => fate.get(i.id) === 'new') .map(i => i.id)); if (!on.size && r.items.every(i => fate.get(i.id) === 'gone')) for (const i of r.items) on.add(i.id);   // taken back with Undo: offered again
+  const go = h('button', { class: 'btn primary grow', onClick: () => { const b = S(), x = CH.addChosen(b, r.items.filter(i => on.has(i.id) || fate.get(i.id) === 'here')); up(() => x.state); close(); ctx.cheer(); undoToast(`${plural(x.added, 'title')} added${x.named ? ` · ${x.named} you had now say who recommended them` : ''}`, b); } });
+  const say = () => { go.textContent = on.size ? `Add ${plural(on.size, 'title')}` : 'Done'; }, row = (i) => { const here = fate.get(i.id) === 'here'; return h('label', { class: 'lrow static chz' }, h('input', { type: 'checkbox', checked: on.has(i.id), disabled: here, 'aria-label': i.title, onChange: (e) => { e.target.checked ? on.add(i.id) : on.delete(i.id); say(); } }), h('span', { class: 'grow' }, h('span', { class: 'lr-t' }, i.title), h('span', { class: 'lr-m' }, [`${M.kindOf(i.kind).art} ${M.statusWord(i.kind, i.status)}`, i.from && `from ${i.from}`, here && 'already here', fate.get(i.id) === 'gone' && 'you removed it'].filter(Boolean).join(' · ')))); };
+  const { close } = ctx.sheet([h('h2', {}, r.title || 'Titles you chose'), h('div', { class: 'list' }, ...r.items.map(row)), h('div', { class: 'row wrap sh-foot' }, go, h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]); say();
 }
 // Android's file picker goes by type, not by name, and a .csv often arrives as Excel or plain text: accept those too, or the file is greyed out
 const CSV = '.csv,.txt,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain';

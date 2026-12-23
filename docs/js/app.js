@@ -36,7 +36,7 @@ import * as CV from './covers.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.14.1';
+export const VERSION = '1.15.0';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -640,6 +640,7 @@ async function restoreFromCitrus(say = false) {
   try { restoreSheet(await G.readBackup(id), { source: 'Your one backup from Citrus' }); } catch (e) { toast(e.message, 'err'); }
 }
 function restoreSheet(json, { source = 'Backup file' } = {}) {
+  if (json?.format === 'citrus-picks') return IU.chosenSheet(json);
   const chk = checkBackup(json); if (!chk.ok) { toast(`${source}: ${chk.error}`, 'err'); return; }
   const sm = chk.summary, cur = checkBackup({ ...S(), app: 'sudachi' }).summary, older = sm.savedAt && (S().updatedAt || 0) > sm.savedAt;
   const kv = (rows) => h('div', { class: 'kv' }, ...rows.flatMap(([a, b]) => [h('b', {}, a), h('span', {}, b)]));
