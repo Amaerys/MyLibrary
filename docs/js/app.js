@@ -28,6 +28,7 @@ import * as IT from './item-ui.js';
 import * as Q from './quick.js';
 import * as K from './take.js';
 import { homeEditor } from './home-ui.js';
+import { startUpdates, checkNow } from './updates.js';
 import { openSearch } from './search-ui.js';
 import { watchKeys } from './nav.js';
 import { ctx, undoStep, undoToast } from './bits.js';
@@ -36,7 +37,7 @@ import * as CV from './covers.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.15.0';
+export const VERSION = '1.16.0';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -97,7 +98,8 @@ async function boot() {
   const coming = G.takeRedirect().catch(e => ({ ok: false, message: e.message })); renderSync();   // back from Google? Its answer leaves the address at once; the app opens meanwhile
   handleIncoming();
   if (!rt.handled) show(location.hash.replace('#', '') || CZ.custom(S()).start);
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  window.mylibraryUp?.();   // the first screen stands: the guard in index.html can rest
+  coming.finally(() => startUpdates());   // never a restart while Google's answer is being exchanged
   const cid = S().settings.clientId;
   G.onAuthChange(() => { renderSync(); render(); if (G.isSignedIn()) restoreFromCitrus(); });
   G.renewOnTap(() => { render(); refreshAll(false); });   // the hourly token renews on your next tap (phones only allow Google's window inside a tap)
@@ -440,6 +442,7 @@ async function refreshAllInner(manual, { full = false } = {}) {
 }
 /** Turn a page of Drive changes into the smallest sync that covers them. null = can't tell, do a full pass. */
 function classifyChanges(changes, w) {
+  if (w.people === undefined) return null;   // watched since 1.16.0: one full pass learns the folder
   const plan = { state: false, hub: false };
   const roots = new Set([w.hub, w.me].filter(Boolean));
   for (const c of changes) {
@@ -447,9 +450,10 @@ function classifyChanges(changes, w) {
     const par = c.parents || [];
     if (par.includes(w.me) && (c.name === 'state.json' || /^media-\d\d\.json$/.test(c.name || '')) && (c.props?.rev || '') !== G.seenRev(c.name)) plan.state = true;
     if (w.mandarin && par.includes(w.mandarin) && c.name === 'shifts.json') plan.hub = true;
+    if (w.people && par.includes(w.people) && c.name === 'outbox.json') plan.hub = true;
     if (w.citrus && par.includes(w.citrus) && (c.name === 'plan.json' || c.name === 'outbox.json')) plan.hub = true;
     const tag = c.props?.citrusApp;   // folders are found by tag: a tagged folder Sudachi uses that is new to it (or was re-tagged) means look again
-    if (c.mimeType === 'application/vnd.google-apps.folder' && ['sudachi', 'mandarin', 'citrus'].includes(tag) && c.id !== w[tag === 'sudachi' ? 'me' : tag]) { G.forgetFolders(); return null; }
+    if (c.mimeType === 'application/vnd.google-apps.folder' && ['sudachi', 'mandarin', 'citrus', 'clementine'].includes(tag) && c.id !== w[{ sudachi: 'me', clementine: 'people' }[tag] || tag]) { G.forgetFolders(); return null; }
   }
   return plan;
 }
@@ -464,8 +468,8 @@ function saveHubCache() { try { localStorage.setItem(HUB_KEY, JSON.stringify(rt.
 /** Read Mandarin's shifts.json and Citrus's plan.json (goals) and — until the Library is taken over — Citrus's state (once). Read only. */
 async function syncHub() {
   const root = S().settings.driveFolder;
-  const [sh, pl, yz, ob] = await Promise.all([G.readOtherFile(root, 'mandarin', 'shifts.json').catch(() => null), G.readOtherFile(root, 'citrus', 'plan.json').catch(() => null), G.readOtherFile(root, 'yuzu', 'status.json').catch(() => null), G.readOtherFile(root, 'citrus', 'outbox.json').catch(() => null)]);
-  if (ob?.data) takeFrom(ob.data);
+  const [sh, pl, yz, ob, pb] = await Promise.all([G.readOtherFile(root, 'mandarin', 'shifts.json').catch(() => null), G.readOtherFile(root, 'citrus', 'plan.json').catch(() => null), G.readOtherFile(root, 'yuzu', 'status.json').catch(() => null), G.readOtherFile(root, 'citrus', 'outbox.json').catch(() => null), G.readOtherFile(root, 'clementine', 'outbox.json').catch(() => null)]);
+  rt.hub.box = []; for (const x of [ob, pb]) if (x?.data) takeFrom(x.data);
   if (yz?.data) rt.hub.german = GP.cleanHub(yz.data);   // your level, from the deck you play in Yuzu (extra.levels)
   if (sh?.data) { if (R.set(sh.data)) { rt.hub.shiftsAt = sh.modifiedTime || ''; rt.hub.shiftsError = ''; } else rt.hub.shiftsError = 'Opus’s shifts.json could not be read'; }
   else rt.hub.shiftsError = 'Opus has not published shifts.json yet';
@@ -478,11 +482,12 @@ async function syncHub() {
   }
   saveHubCache();
 }
-/** What you typed in Citrus and confirmed there: taken once each, one quiet line, with Undo. */
+/** What you typed in Citrus, or ticked in Sudachi as a recommendation: taken once each, one quiet line, with Undo. */
 function takeFrom(box) {
-  const items = K.waiting(S(), box); rt.hub.box = (Array.isArray(box?.items) ? box.items : []).map(x => String(x?.id || '')).filter(Boolean).slice(0, 500); if (!items.length) return;
+  const who = box?.app === 'clementine' ? 'Sudachi' : 'Citrus';
+  const items = K.waiting(S(), box); rt.hub.box.push(...(Array.isArray(box?.items) ? box.items : []).map(x => String(x?.id || '')).filter(Boolean).slice(0, 500)); if (!items.length) return;
   const before = S(), lines = []; let s = K.tidy(before), ask = 0; for (const it of items) { const r = K.take(s, it); s = r.state; if (r.s === 'ask') ask++; else if (r.line) lines.push(r.line); }
-  store.update(() => s); if (lines.length) undoToast(`From Citrus: ${lines.length > 2 ? `${lines.length} things` : lines.join(' · ')}`, before); else if (ask) toast('From Citrus: one question on Today');
+  store.update(() => s); if (lines.length) undoToast(`From ${who}: ${lines.length > 2 ? `${lines.length} things` : lines.join(' · ')}`, before); else if (ask) toast(`From ${who}: one question on Today`);
 }
 /** The same by a link. A link can come from anyone: only an item that Citrus's own file has already shown us goes in without a tap. */
 function takeLink(item) {
@@ -784,7 +789,7 @@ function diagnosticsCard() {
     ['Version', VERSION], ['Online', rt.online ? 'yes' : 'no'], ['Installed', window.matchMedia('(display-mode: standalone)').matches ? 'yes (home screen)' : 'browser tab'], ['Sign-in', 'same window (goes to Google and back)'],
   ];
   return h('details', { class: 'card' }, h('summary', {}, h('b', {}, 'Diagnostics')), h('div', { class: 'kv' }, ...rows.flatMap(([a, b]) => [h('b', {}, a), h('span', {}, b)])),
-    h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn sm', onClick: () => refreshAll(true) }, 'Sync now'), h('button', { class: 'btn sm', onClick: async () => { const regs = await navigator.serviceWorker?.getRegistrations?.() || []; for (const r of regs) await r.unregister(); const ks = await caches.keys(); for (const k of ks) await caches.delete(k); location.reload(); } }, 'Reinstall app files')));
+    h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn sm', onClick: () => refreshAll(true) }, 'Sync now'), h('button', { class: 'btn sm', onClick: async () => { const r = await checkNow(); if (r !== 'new') toast(r === 'same' ? `This is the newest version (${VERSION})` : 'Could not look for a new version just now'); } }, 'Look for a new version'), h('button', { class: 'btn sm', onClick: async () => { const regs = await navigator.serviceWorker?.getRegistrations?.() || []; for (const r of regs) await r.unregister(); const ks = await caches.keys(); for (const k of ks) await caches.delete(k); location.reload(); } }, 'Reinstall app files')));
 }
 function renderMore() {
   const s = S(), signed = G.isSignedIn();

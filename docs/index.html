@@ -9,6 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="release" content="49a4314bd6">
 <title>MyLibrary</title>
 <meta name="description" content="MyLibrary: your media logger. Books, comics and manga, games, anime, films and series — a shelf for what you're on, picks planned around your shifts, your own S–F tiers, and a month and year in review.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -52,6 +53,12 @@
   <button data-view="review"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Review</button>
   <button data-view="more" class="rail-only" title="Settings (,)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>Settings</button>
 </nav>
+<script>/* a file missing, or from another release (just after an update): try again by itself instead of an empty screen. Nothing you saved is touched. */
+(function(){var K='sudachi.boot',up=0,on=0,n=0;try{n=+sessionStorage.getItem(K)||0}catch(e){}
+window.mylibraryUp=function(){up=1;try{sessionStorage.removeItem(K)}catch(e){}var m=document.getElementById('bootMsg');if(m)m.remove()};
+function say(t,b){var m=document.getElementById('bootMsg')||document.createElement('div');m.id='bootMsg';m.setAttribute('role','status');m.textContent=t;if(b){var x=document.createElement('button');x.className='btn primary';x.textContent='Try again';x.onclick=function(){try{sessionStorage.removeItem(K)}catch(e){}location.reload()};m.append(document.createElement('br'),x)}(document.getElementById('main')||document.body).prepend(m)}
+function fresh(){return !navigator.onLine||!window.caches?Promise.resolve():Promise.all([caches.keys().then(function(l){return Promise.all(l.filter(function(k){return/^sudachi-(?!fonts)/.test(k)}).map(function(k){return caches.delete(k)}))}),navigator.serviceWorker?navigator.serviceWorker.getRegistrations().then(function(l){return Promise.all(l.map(function(r){return r.unregister()}))}):0]).catch(function(){})}
+addEventListener('error',function(e){if(up||on||!((e.target&&e.target.tagName==='SCRIPT')||e.message))return;on=1;setTimeout(function(){if(up)return;if(n>=6)return say('MyLibrary could not start. Everything you saved is still on this device.',1);say(navigator.onLine?'Updating MyLibrary…':'Waiting for the internet…');try{sessionStorage.setItem(K,n+1)}catch(x){return}setTimeout(function(){if(up)return;(n>0?fresh():Promise.resolve()).then(function(){location.reload()})},1200+n*2500)},300)},true)})()</script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

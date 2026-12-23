@@ -3,7 +3,7 @@
 cd "$(dirname "$0")/.."; fail=0
 export TZ=Asia/Riyadh
 for t in check-imports; do out=$(node tools/$t.mjs 2>&1); code=$?; if [ $code -ne 0 ]; then echo "✗ $t"; echo "$out" | head -8; fail=1; else echo "✓ $t"; fi; done
-for t in sudachi v19 german lists take chosen first hub quiet cloud smoke taps covers cloudflare; do
+for t in sudachi v19 german lists take chosen sw updates first hub quiet cloud smoke taps covers cloudflare; do
   out=$(timeout 600 node test/$t.mjs 2>&1); code=$?
   if [ $code -ne 0 ] || echo "$out" | grep -q "✗\|FAILED"; then echo "✗ $t"; echo "$out" | grep -E "✗|FAILED|Error" | head -6; fail=1; else echo "✓ $t"; fi
 done

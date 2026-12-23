@@ -14,12 +14,12 @@ export function cleanItem(x) {
   const kind = M.KINDS.some(k => k.id === d.kind) ? d.kind : '', title = text(d.title), date = /^\d{4}-\d\d-\d\d$/.test(x.date || '') && x.date <= keyOf(new Date()) ? x.date : keyOf(new Date());
   if (x.type !== 'progress' && !title) return null;
   const to = num(d.to), by = num(d.by), stars = num(d.stars);
-  const data = x.type === 'progress' ? { title, kind, unit: KIND_OF[d.unit] ? d.unit : '', ...(to !== null && to >= 0 && to < 1e5 ? { to } : by !== null && by > 0 && by < 1e4 ? { by } : {}) } : x.type === 'finish' ? { title, kind, ...(stars >= 0.5 && stars <= 5 ? { stars } : {}) } : { title, kind, by: text(d.by, 100) };
+  const data = x.type === 'progress' ? { title, kind, unit: KIND_OF[d.unit] ? d.unit : '', ...(to !== null && to >= 0 && to < 1e5 ? { to } : by !== null && by > 0 && by < 1e4 ? { by } : {}) } : x.type === 'finish' ? { title, kind, ...(stars >= 0.5 && stars <= 5 ? { stars } : {}) } : { title, kind, by: text(d.by, 100), ...(text(d.from, 60) ? { from: text(d.from, 60) } : {}) };
   if (x.type === 'progress' && data.to === undefined && data.by === undefined) return null;
-  return { id: x.id, type: x.type, date, data, raw: text(x.raw, 200) };
+  return { id: x.id, type: x.type, date, data, raw: text(x.raw, 200), ...(x.src === 'clementine' ? { src: x.src } : {}) };
 }
 /** Items of an outbox.json that are for MyLibrary and not taken yet. */
-export const waiting = (s, box) => (isObj(box) && box.app === 'citrus' && box.kind === 'outbox' && Array.isArray(box.items) ? box.items.slice(0, 500) : []).map(cleanItem).filter(x => x && !known(s, x.id));
+export const waiting = (s, box) => (isObj(box) && ['citrus', 'clementine'].includes(box.app) && box.kind === 'outbox' && Array.isArray(box.items) ? box.items.slice(0, 500) : []).map(cleanItem).filter(x => x && !known(s, x.id)).map(x => box.app === 'citrus' ? x : { ...x, src: 'clementine' });
 export const known = (s, id) => !!s.taken?.[`cx-${id}`] || !!s.deleted?.[`taken:cx-${id}`] || !!s.media?.[`cx-${id}`] || !!s.deleted?.[`media:cx-${id}`];
 
 const names = (m) => [m.title, m.orig, m.en].filter(Boolean).map(M.norm).filter(Boolean);
@@ -43,10 +43,10 @@ export function apply(s, item, id) {
 export function take(s, item) {
   if (known(s, item.id)) return { state: s, s: 'done', line: '' };
   if (item.type === 'add') {
-    const f = { id: `cx-${item.id}`, kind: item.data.kind || 'book', title: item.data.title, creator: item.data.by, status: 'planned', triage: 'want', src: 'citrus' }, dup = item.data.kind ? M.findMedia(s, f) : Object.values(s.media || {}).find(m => names(m).includes(M.norm(f.title)));
-    if (dup) return { state: note(s, item, { s: 'done', mid: dup.id }), s: 'done', line: `Already here: ${M.shown(dup)}` };
+    const f = { id: `cx-${item.id}`, kind: item.data.kind || 'book', title: item.data.title, creator: item.data.by, status: 'planned', triage: 'want', src: item.src || 'citrus', ...(item.data.from ? { from: item.data.from } : {}) }, dup = item.data.kind ? M.findMedia(s, f) : Object.values(s.media || {}).find(m => names(m).includes(M.norm(f.title)));
+    if (dup) { const names = item.data.from && !dup.from ? M.updateMedia(s, dup.id, { from: item.data.from }) : s; return { state: note(names, item, { s: 'done', mid: dup.id }), s: 'done', line: names !== s ? `${M.shown(dup)}: ${item.data.from} recommended it` : `Already here: ${M.shown(dup)}` }; }
     if (!item.data.kind) return { state: note(s, item, { s: 'ask', why: 'What kind of title is it?' }), s: 'ask', line: '' };
-    return { state: note(M.addMedia(s, f), item, { s: 'done', mid: f.id }), s: 'done', line: `Added ${f.title}` };
+    return { state: note(M.addMedia(s, f), item, { s: 'done', mid: f.id }), s: 'done', line: `Added ${f.title}${item.data.from ? ` (${item.data.from})` : ''}` };
   }
   const list = meant(s, item.data); if (list.length === 1) { const r = apply(s, item, list[0].id); return { ...r, s: 'done' }; }
   return { state: note(s, item, { s: 'ask', why: list.length ? `${list.length} titles could be meant` : 'No title fits' }), s: 'ask', line: '' };

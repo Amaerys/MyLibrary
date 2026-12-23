@@ -24,7 +24,7 @@ export const statusWord = (kind, st) => ({ planned: READ(kind) ? 'Want to read' 
 export const norm = (t) => String(t || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9؀-ۿ぀-ヿ一-鿿]+/g, ' ').trim();
 const lc = (x) => String(x || '').toLowerCase().trim();
 export const IMPORTED = new Set(['goodreads', 'imdb', 'anilist', 'steam', 'mal', 'citrus', 'rym', 'simkl', 'chosen']);
-export const SRC_NAME = { goodreads: 'Goodreads', imdb: 'IMDb', rym: 'RateYourMusic', musicbrainz: 'MusicBrainz', mal: 'MyAnimeList', anilist: 'AniList', steam: 'Steam', manual: 'you', citrus: 'Citrus', dump: 'brain dump', openlibrary: 'Open Library', googlebooks: 'Google Books', chosen: 'your picks' };
+export const SRC_NAME = { goodreads: 'Goodreads', imdb: 'IMDb', rym: 'RateYourMusic', musicbrainz: 'MusicBrainz', mal: 'MyAnimeList', anilist: 'AniList', steam: 'Steam', manual: 'you', citrus: 'Citrus', dump: 'brain dump', openlibrary: 'Open Library', googlebooks: 'Google Books', chosen: 'your picks', clementine: 'Sudachi' };
 
 // ───────────────────────────── records
 /** The MyAnimeList id of an anime/manga: MAL rows carry it as extId, AniList rows as idMal. It is how the two recognise the same work. */

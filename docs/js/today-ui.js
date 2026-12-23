@@ -106,7 +106,7 @@ export function needsYou(s, now = new Date()) {
     if (m.past) out.push({ id: `club:${m.id}`, w: 300, icon: '⟦book⟧', title: `Book club was on ${on}`, sub: 'when is the next one?', act: 'Set date', run: () => clubSheet(m.id) });
     else if (p && p.left && !p.done && m.status !== 'done') out.push({ id: `club:${m.id}`, w: 400, icon: '⟦book⟧', title: `${p.more} pages of ${M.shown(m)}`, sub: `book club ${on} · ${p.left} left`, act: `+${p.more} p`, run: (e) => stepOn(m.id, e?.currentTarget, p.more) });
   }
-  for (const a of K.asks(s)) out.push({ id: a.id, w: 350, icon: '⟦citrus⟧', title: `${K.say(a.item)}?`, sub: `from Citrus · ${a.why.toLowerCase()}`, act: 'Choose', run: () => askSheet(a.id) });   // typed in Citrus, and not clear which title
+  for (const a of K.asks(s)) out.push({ id: a.id, w: 350, icon: a.item.src ? '⟦two⟧' : '⟦citrus⟧', title: `${K.say(a.item)}?`, sub: `from ${a.item.src ? 'Sudachi' : 'Citrus'} · ${a.why.toLowerCase()}`, act: 'Choose', run: () => askSheet(a.id) });   // typed in Citrus, and not clear which title
   for (const g of M.goalsProgress(s, now)) { const gap = Math.floor(g.expected - g.done); if (gap >= 1) { const k = g.kind === 'all' ? { name: 'titles', art: '⟦all⟧' } : M.kindOf(g.kind); out.push({ id: `goal:${g.kind}`, w: 60 + Math.min(gap, 12) * 3, icon: k.art, title: `${gap} ${gap === 1 ? (k.one || k.name).toLowerCase() : k.name.toLowerCase()} behind your goal`, sub: `${g.done} of ${g.target} this year`, act: 'Pick one', run: () => ctx.go('backlog') }); } }
   const since = keyOf(new Date(now.getTime() - 14 * 864e5));
   for (const m of Object.values(s.media || {})) if (m.status === 'done' && !m.score && (m.finishedAt || '') >= since) out.push({ id: `rate:${m.id}`, w: 40, icon: '★', title: `Give ${M.shown(m)} a tier`, sub: `finished ${fmtDate(fromKey(m.finishedAt))}`, act: 'Rate', run: () => ctx.openItem(m.id) });
@@ -129,7 +129,7 @@ export function tidySheet() {
 /** Something typed in Citrus that could mean several titles, or none: you say which. */
 function askSheet(key) {
   const a = K.asks(S()).find(x => x.id === key); if (!a) return; const tell = (o) => { const b = S(), r = K.answer(b, key, o); up(() => r.state); close(); undoToast(r.line, b); };
-  const { close } = ctx.sheet([h('h2', {}, `${K.say(a.item)}?`), a.item.raw ? h('p', { class: 'small muted' }, `You typed “${a.item.raw}” in Citrus.`) : null,
+  const { close } = ctx.sheet([h('h2', {}, `${K.say(a.item)}?`), a.item.raw ? h('p', { class: 'small muted' }, `You wrote “${a.item.raw}” in ${a.item.src ? 'Sudachi' : 'Citrus'}.`) : null,
     h('div', { class: 'list' }, ...a.choices.map(m => h('button', { type: 'button', class: 'lrow', onClick: () => tell({ mid: m.id }) }, coverEl(m, 'sm'), h('span', { class: 'grow' }, h('span', { class: 'lr-t' }, M.shown(m)), h('span', { class: 'lr-m' }, [M.statusWord(m.kind, m.status), progressText(m)].filter(Boolean).join(' · ')))))),
     a.item.data.title ? [h('div', { class: 'qm-lab' }, a.choices.length ? 'Or it is new:' : `Add “${a.item.data.title}” as:`), h('div', { class: 'qm-lists' }, ...M.KINDS.map(k => h('button', { type: 'button', class: 'kc', onClick: () => tell({ kind: k.id }) }, `${k.art} ${k.one}`)))] : null,
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn ghost', onClick: () => tell({}) }, 'Leave it out'))]);

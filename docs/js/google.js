@@ -412,9 +412,9 @@ export const ownTagged = () => !!tagCache[APP];
 
 /** Folder ids Sudachi watches in the changes feed: its own folder, and the folders of the apps it reads (Mandarin, Citrus). */
 export async function watchedFolders(root) {
-  const [me, mandarin, citrus] = await Promise.all([meDir(root), folderOf(root, 'mandarin'), folderOf(root, 'citrus')]);
+  const [me, mandarin, citrus, people] = await Promise.all([meDir(root), folderOf(root, 'mandarin'), folderOf(root, 'citrus'), folderOf(root, 'clementine')]);
   const hub = await ensurePath(P(root).hub, { create: false }).catch(() => null);
-  return { hub: hub || '', me, mandarin: mandarin || '', citrus: citrus || '' };
+  return { hub: hub || '', me, mandarin: mandarin || '', citrus: citrus || '', people: people || '' };
 }
 
 /** Sudachi's small public file in its own folder: status.json (what Citrus shows). */

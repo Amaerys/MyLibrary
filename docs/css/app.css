@@ -1400,3 +1400,7 @@ nav.tabs button.active::after { content: ""; position: absolute; bottom: 4px; le
 @media (max-width: 385px) { header:has(#btnReconnect:not([hidden])) .brand, .topbar:has(#btnReconnect:not([hidden])) .brand { font-size: 0; gap: 0; } }   /* a narrow phone: the pill needs the room, the mark stays */
 @media (min-width: 700px) { .sr-kinds { flex-wrap: wrap; overflow: visible; } }
 .chz .lr-t, .chz .lr-m { display: block; } .chz input { width: 22px; height: 22px; flex: none; accent-color: var(--acc); }
+/* the pictures in the Seventies print (js/seventies.js): fuller shapes, so a little larger than the line signs; brighter dark inks on dark looks */
+.sg.pr { width: 1.45em; height: 1.45em; vertical-align: -.36em; } .sg.pr svg { stroke: none; } .ny-i .sg.pr { font-size: 15px; } .btn .sg.pr:is([data-sg=play], [data-sg=pause]) { --art-o: currentColor; } .emo .sg.pr { font-size: 22px; } .cv-emoji .sg.pr { font-size: 1.25em; }
+:root:not([data-ui="paper"]):not([data-ui="zine"]) { --art-n: #8f4a39; --art-m: #b9415d; --art-b: #c25a38; --art-d: #64945f; --art-t: #4d9f94; }
+#bootMsg { padding: 24px 16px; text-align: center; color: var(--muted); }
