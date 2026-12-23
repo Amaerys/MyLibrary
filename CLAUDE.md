@@ -71,6 +71,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - No shifts: Opus must have written `shifts.json`; `roster.js`, `sudachi.shifts`.
 
 ## Changes
+- 1.16.1 (23/12/2026): the sign-out button says that it signs out of every app.
 - 1.16.0 (23/12/2026): updates taken whole or not at all; recommendations from Sudachi; the Seventies print drawings.
 - 1.15.0 (23/12/2026): takes one file of chosen titles, with who recommended each; a remark and "to check" on a title.
 - 1.14.1 (23/12/2026): the shared Google sign-in; signed out, the button at the top says Sign in.
