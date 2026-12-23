@@ -6,7 +6,7 @@
 export const RELAY_VERSION = 1;
 /** Paste this into script.google.com › New project, set STEAM_KEY in Project settings › Script properties, Deploy › Web app
  *  (Execute as: Me, Who has access: Anyone). Kept here so Settings can copy it in one tap. */
-export const RELAY_SCRIPT = `// Sudachi relay v${RELAY_VERSION}: passes Steam and MyAnimeList answers to Sudachi (they block web pages).
+export const RELAY_SCRIPT = `// MyLibrary relay v${RELAY_VERSION}: passes Steam and MyAnimeList answers to MyLibrary (they block web pages).
 // Script properties: STEAM_KEY = your key from https://steamcommunity.com/dev/apikey
 function doGet(e) {
   var p = (e && e.parameter) || {}, out;
