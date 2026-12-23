@@ -10,13 +10,13 @@ for (let i = 0; i < 90; i++) seed.media[`an${i}`] = { ...proto, id: `an${i}`, ki
 seed.media.an1.cover = 'https://pics.example/gone.png';
 const asked = []; let kitsuUp = false;
 async function net(p) {
-  await p.route(/anilist|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive|jikan|kitsu|pics\.example/, (r) => {
+  await p.route(/anilist|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive|tenrai|kitsu|pics\.example/, (r) => {
     const u = decodeURIComponent(r.request().url()), json = (j, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(j) });
     if (/pics\.example\/gone/.test(u)) return r.fulfill({ status: 404 }); if (/pics\.example/.test(u)) return r.fulfill({ status: 200, contentType: 'image/png', body: png });
     asked.push(u); if (/anilist/.test(u)) return json({}, 403);
     if (/kitsu/.test(u)) { if (!kitsuUp) return json({}, 503); const ids = u.match(/externalId\]=([\d,]+)/)?.[1].split(',') || []; return json({ data: ids.map((x) => ({ attributes: { externalId: x }, relationships: { item: { data: { type: 'anime', id: x } } } })), included: ids.map((x) => ({ type: 'anime', id: x, attributes: { posterImage: { medium: `https://pics.example/k${x}.png` } } })) }); }
-    if (/jikan.*\?q=/.test(u)) { const t = u.match(/q=([^&]+)/)[1]; return json({ data: [{ title: t, images: { jpg: { image_url: `https://pics.example/q${encodeURIComponent(t)}.png` } } }] }); }
-    if (/jikan/.test(u)) return json({ data: { images: { jpg: { image_url: `https://pics.example/m${u.split('/').pop()}.png` } } } });
+    if (/tenrai.*\?q=/.test(u)) { const t = u.match(/q=([^&]+)/)[1]; return json({ data: [{ title: t, images: { jpg: { image_url: `https://pics.example/q${encodeURIComponent(t)}.png` } } }] }); }
+    if (/tenrai/.test(u)) return json({ data: { images: { jpg: { image_url: `https://pics.example/m${u.split('/').pop()}.png` } } } });
     return json({});
   });
 }

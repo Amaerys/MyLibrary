@@ -18,7 +18,7 @@ async function device(label, { seed = null, ctx = null, width = 390, google = g 
   if (!ctx.__attached) { await google.attach(ctx); ctx.__attached = true; }
   const p = await ctx.newPage(); p.errors = []; p.label = label;
   p.on('pageerror', e => p.errors.push(e.message));
-  await p.route(/fonts\.(googleapis|gstatic)\.com|anilist|openlibrary|wikipedia|wikidata|musicbrainz|coverartarchive|steamstatic|kitsu|jikan/, r => /fonts/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'text/css', body: '' }) : r.abort());   // no catalogue answers: a cover found meanwhile would be a change of its own
+  await p.route(/fonts\.(googleapis|gstatic)\.com|anilist|openlibrary|wikipedia|wikidata|musicbrainz|coverartarchive|steamstatic|kitsu|tenrai/, r => /fonts/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'text/css', body: '' }) : r.abort());   // no catalogue answers: a cover found meanwhile would be a change of its own
   await p.clock.install({ time: new Date(NOW) });
   await p.addInitScript(([s]) => {
     if (!localStorage.getItem('sudachi.google')) localStorage.setItem('sudachi.google', JSON.stringify({ access_token: 'tok', exp: Date.now() + 3600e3, email: 'tester@example.com' }));

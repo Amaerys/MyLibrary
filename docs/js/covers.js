@@ -1,5 +1,5 @@
 // Covers by themselves: for any title without a picture, MyLibrary asks the free catalogues that fit its kind and keeps the first
-// that has one. Anime and manga: AniList, Kitsu and MyAnimeList (through Jikan), by MyAnimeList id many at a time, else by title.
+// that has one. Anime and manga: AniList, Kitsu and MyAnimeList (through Tenrai), by MyAnimeList id many at a time, else by title.
 // Books: Open Library by ISBN, then search, then Google Books. Albums: MusicBrainz + the Cover Art Archive. Films, series, games:
 // Wikipedia's lead image for the article (poster / box art). Steam games already carry their header image.
 // A catalogue that does not answer (down, busy, no network) is left alone for a while and never counts as "this title has no cover":
@@ -11,7 +11,7 @@ const year = (m) => m.year ? ` ${m.year}` : '';
 const plainTitle = (m) => (m.orig || m.title).replace(/\s*\([^)]*\)\s*$/, '');
 
 // ── the catalogues, each at its own pace and with its own rest when it does not answer
-const PACE = { anilist: 2100, kitsu: 350, jikan: 1100, musicbrainz: 1100, openlibrary: 400, googlebooks: 700, wikipedia: 250 };   // ms between two questions: what each asks for, or a polite guess
+const PACE = { anilist: 2100, kitsu: 350, tenrai: 600, musicbrainz: 1100, openlibrary: 400, googlebooks: 700, wikipedia: 250 };   // ms between two questions: what each asks for, or a polite guess
 const REST = 10 * 60000, down = {}, turn = {};
 export const isDown = (src) => (down[src] || 0) > Date.now();
 /** For tests, and after the network came back. */
@@ -26,7 +26,7 @@ async function ask(src, url, opts, timeout = 12000) {
   try {
     const r = await fetch(url, { ...opts, signal: c.signal });
     if (r.status === 404) return null;
-    if (!r.ok) { const s = +r.headers?.get?.('Retry-After'); down[src] = Date.now() + (r.status === 429 ? Math.min(REST, Math.max(60, s || 60) * 1000) : REST); throw new Error(`${src} ${r.status}`); }
+    if (!r.ok) { const h = (n) => +r.headers?.get?.(n) || 0, s = h('Retry-After') || (h('X-RateLimit-Reset') > 1e9 ? h('X-RateLimit-Reset') - Date.now() / 1000 : 0); down[src] = Date.now() + (r.status === 429 ? Math.min(REST, Math.max(60, s || 60) * 1000) : REST); throw new Error(`${src} ${r.status}`); }
     return await r.json();
   } catch (e) { if (!isDown(src)) down[src] = Date.now() + (navigator.onLine === false ? 5000 : REST); throw e; } finally { clearTimeout(t); }
 }
@@ -49,7 +49,7 @@ export function fit(m, titles) {
 const ranked = (m, list) => list.map((x) => ({ ...x, f: fit(m, x.titles || []) })).filter((x) => x.url && x.f).sort((a, b) => b.f - a.f).map(({ url, from, titles }) => ({ url, from, note: titles[0] || '' }));
 const gql = (query, variables) => ask('anilist', 'https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ query, variables }) });
 const kitsu = (path) => ask('kitsu', `https://kitsu.io/api/edge/${path}`);
-const jikan = (path) => ask('jikan', `https://api.jikan.moe/v4/${path}`);
+const tenrai = (path) => ask('tenrai', `https://api.tenrai.org/v1/${path}`);
 const poster = (x) => x?.attributes?.posterImage?.medium || x?.attributes?.posterImage?.small || '';
 const malPic = (x) => x?.images?.webp?.image_url || x?.images?.jpg?.image_url || '', real = (u) => /questionmark|qm_50/.test(u) ? '' : u;
 async function anilist(m) {
@@ -63,9 +63,9 @@ async function kitsuFor(m) {
   const d = await kitsu(`${typeOf(m)}?filter[text]=${encodeURIComponent(plainTitle(m))}&page[limit]=5`);
   return ranked(m, (d?.data || []).map((x) => ({ url: poster(x), from: 'Kitsu', titles: [x.attributes?.canonicalTitle, ...Object.values(x.attributes?.titles || {}), ...(x.attributes?.abbreviatedTitles || [])] })));
 }
-async function jikanFor(m) {
-  const id = malOf(m); if (id) { const u = real(malPic((await jikan(`${typeOf(m)}/${id}`))?.data)); return u ? [{ url: u, from: 'MyAnimeList' }] : []; }
-  const d = await jikan(`${typeOf(m)}?q=${encodeURIComponent(plainTitle(m).slice(0, 80))}&limit=5`);
+async function tenraiFor(m) {
+  const id = malOf(m); if (id) { const u = real(malPic((await tenrai(`${typeOf(m)}/${id}`))?.data)); return u ? [{ url: u, from: 'MyAnimeList' }] : []; }
+  const d = await tenrai(`${typeOf(m)}?q=${encodeURIComponent(plainTitle(m).slice(0, 80))}&limit=5`);
   return ranked(m, (d?.data || []).map((x) => ({ url: real(malPic(x)), from: 'MyAnimeList', titles: [x.title, x.title_english, ...(x.titles || []).map((t) => t.title), ...(x.title_synonyms || [])] })));
 }
 async function kitsuByMal(type, ids) {
@@ -110,7 +110,7 @@ async function wikipedia(m) {
 /** Every cover the catalogues offer for a record, best first, and whether they really answered. { list: [{url, from, note?}], sure } */
 export async function lookup(m, { enough = 8 } = {}) {
   if (m.kind === 'game' && m.src === 'steam' && m.extId) return { list: [{ url: `https://cdn.cloudflare.steamstatic.com/steam/apps/${m.extId}/header.jpg`, from: 'Steam' }], sure: true };
-  const own = { anime: [anilist, kitsuFor, jikanFor], manga: [anilist, kitsuFor, jikanFor], book: [books], album: [albums] }[m.kind] || [];
+  const own = { anime: [anilist, kitsuFor, tenraiFor], manga: [anilist, kitsuFor, tenraiFor], book: [books], album: [albums] }[m.kind] || [];
   const out = [], seen = new Set(); let mine = !own.length, wiki = false;
   for (const f of [...own, wikipedia]) {
     if (out.length >= enough) return { list: out, sure: true };

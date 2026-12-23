@@ -29,7 +29,7 @@ import * as CV from './covers.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.12.0';
+export const VERSION = '1.12.1';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`

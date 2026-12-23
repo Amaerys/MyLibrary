@@ -19,7 +19,7 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T19:30:00+03:00', 'sudac
   console.log(`${w}px at ${time.slice(5, 16)} (${ui})`);
   const { p, ctx, errors } = await page(browser, { width: w, height: hgt, time, seed: state, shifts });
   await p.addInitScript((u) => localStorage.setItem('sudachi.ui', JSON.stringify({ ui: u, size: 'normal' })), ui);
-  await p.route(/anilist|kitsu|jikan|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await p.route(/anilist|kitsu|tenrai|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   await p.goto(url); await sleep(600);
   for (const t of TABS) {
     if (t === 'more') await p.click('#btnMore'); else await p.click(`nav.tabs button[data-view=${t}]`);
@@ -101,7 +101,7 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T19:30:00+03:00', 'sudac
 console.log('the board on a 1440p-class screen (1700 px)');
 {
   const { p, ctx, errors } = await page(browser, { width: 1700, height: 1000, time: '2026-11-16T19:30:00+03:00', seed: state, shifts });
-  await p.route(/anilist|kitsu|jikan|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await p.route(/anilist|kitsu|tenrai|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   await p.goto(url); await sleep(700);
   const bt = async () => (await p.locator('#board').innerText()).toLowerCase();
   let b = await bt();
@@ -122,7 +122,7 @@ console.log('the board on a 1440p-class screen (1700 px)');
 console.log('a link shared to the installed app');
 {
   const { p, ctx, errors } = await page(browser, { width: 390, height: 844, time: '2026-11-16T19:30:00+03:00', seed: state, shifts });
-  await p.route(/^https:\/\/[^/]*(anilist|kitsu|jikan|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive|steampowered)/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await p.route(/^https:\/\/[^/]*(anilist|kitsu|tenrai|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive|steampowered)/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   const n0 = Object.keys(state.media).length;
   await p.goto(url + '?title=' + encodeURIComponent('Save 40% on Test Lantern Run on Steam') + '&text=' + encodeURIComponent('https://store.steampowered.com/app/9990001/Test_Lantern_Run/')); await p.waitForSelector('.sheet h2', { timeout: 8000 }).catch(() => {}); await sleep(300);
   check(await p.locator('.sheet h2:has-text("Add a title")').count() === 1, 'a shared Steam link opens Add');

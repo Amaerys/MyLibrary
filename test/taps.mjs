@@ -7,7 +7,7 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const { server, url } = await serve(), browser = await chromium.launch(), { check, bad } = checker();
 
 const S = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('sudachi.state.v1'))), focus = (p) => p.evaluate(() => document.activeElement?.getAttribute('aria-label') || '');
-const quiet = (p) => p.route(/anilist|kitsu|jikan|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+const quiet = (p) => p.route(/anilist|kitsu|tenrai|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
 const time = '2026-11-16T21:15:00+03:00';
 console.log('a tired evening, on the phone');
 {
