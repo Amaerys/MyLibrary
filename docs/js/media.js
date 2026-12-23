@@ -63,6 +63,9 @@ function applyPatch(m, patch) {
   return n;
 }
 export function updateMedia(s, id, patch) { const m = s.media?.[id]; if (!m) return s; return { ...s, media: { ...s.media, [id]: applyPatch(m, patch) } }; }
+/** Covers found by themselves: { id: { cover?, coverTried? } }. The edit time moves by one tick, not to now: a cover must never look
+ *  newer than a rating or a note made on another device, bring back a deleted title, or move a title up in "Recent". */
+export function saveCovers(s, found) { const media = { ...s.media }; let n = 0; for (const [id, f] of Object.entries(found)) if (media[id]) { media[id] = { ...media[id], ...f, at: (media[id].at || 0) + 1 }; n++; } return n ? { ...s, media } : s; }
 export function deleteMedia(s, id) { const media = { ...s.media }; delete media[id]; return { ...s, media, deleted: { ...(s.deleted || {}), [`media:${id}`]: Date.now() } }; }
 export const mediaList = (s, kind = '') => rec(s.media).filter(m => !kind || m.kind === kind);
 const sameWork = (m, { kind, title, year, src, extId, malId }, nt) => (extId && m.kind === kind && m.src === src && m.extId === String(extId)) || (m.kind === kind && m.malId && m.malId === malIdOf({ kind, src, extId, malId })) || (m.kind === kind && (norm(m.title) === nt || (m.orig && norm(m.orig) === nt) || (m.en && norm(m.en) === nt)) && (!year || !m.year || m.year === year));
@@ -199,7 +202,7 @@ export function tidyShelf(s, keep) {
 }
 /** "Still on it": the nudge waits for another stretch. */
 export const stillOn = (s, id) => updateMedia(s, id, { nudged: today() });
-export const nowPlaying = (s) => rec(s.media).filter(m => m.status === 'doing').sort((a, b) => (lastActivity(b).localeCompare(lastActivity(a))) || b.at - a.at);
+export const nowPlaying = (s) => rec(s.media).filter(m => m.status === 'doing').sort((a, b) => lastActivity(b).localeCompare(lastActivity(a)) || (b.createdAt || 0) - (a.createdAt || 0) || shown(a).localeCompare(shown(b)));
 
 // ───────────────────────────── the backlog
 /** Your backlog: planned, not marked "not for me". triage '' = still to sort (Steam's low-playtime pile, the brain dump). */
@@ -498,7 +501,7 @@ export function rankPlanned(s, kinds, n = 10) {
     const topG = gs.filter(k => (t.genreW[k] || 0) > 0).sort((a, b) => t.genreW[b] - t.genreW[a]).slice(0, 2), dd = splitNames(m.creator).find(k => (t.makerW[k] || 0) >= 1);
     out.push({ media: m, score, reason: dd ? `You loved ${dd} before` : topG.length ? `Your kind of thing: ${topG.join(', ')}` : m.pub >= 8 ? 'Very well rated' : m.triage === 'want' ? 'You said you want this' : 'From your backlog' });
   }
-  return out.sort((a, b) => b.score - a.score || b.media.at - a.media.at).slice(0, n);
+  return out.sort((a, b) => b.score - a.score || (b.media.createdAt || 0) - (a.media.createdAt || 0)).slice(0, n);
 }
 /** Everything the stats screen needs for a set of kinds (optionally one finish-year). */
 export function statsOf(s, kinds, { year = '' } = {}, now = new Date()) {
@@ -526,7 +529,7 @@ export function feedbackOf(s, kinds, now = new Date()) {
 /** Shelf filter: free text, kinds, status, genre, tier floor, finish year, flags, sort. */
 export function filterShelf(list, { q = '', genre = '', min = 0, year = '', sort = 'recent', status = '', flag = '' } = {}) {
   const nq = norm(q); let out = list.filter(m => (!nq || norm(`${m.title} ${m.orig} ${m.en} ${m.creator}`).includes(nq)) && (!genre || (m.genres || []).includes(genre)) && (!min || m.score >= min) && (!year || yearOf(m) === String(year)) && (!status || m.status === status) && (!flag || (flag === 'german' && isGerman(m)) || m.flags?.[flag] === true || (flag === 'recommend' && m.flags?.recommend === 'yes')));
-  const by = { recent: (a, b) => (b.finishedAt || lastActivity(b)).localeCompare(a.finishedAt || lastActivity(a)) || b.at - a.at, score: (a, b) => b.score - a.score || (b.finishedAt || '').localeCompare(a.finishedAt || ''), title: (a, b) => shown(a).localeCompare(shown(b)), year: (a, b) => b.year - a.year, added: (a, b) => (b.createdAt || 0) - (a.createdAt || 0), time: (a, b) => minutesOf(b) - minutesOf(a) }[sort];
+  const by = { recent: (a, b) => (b.finishedAt || lastActivity(b)).localeCompare(a.finishedAt || lastActivity(a)) || (b.createdAt || 0) - (a.createdAt || 0) || shown(a).localeCompare(shown(b)), score: (a, b) => b.score - a.score || (b.finishedAt || '').localeCompare(a.finishedAt || ''), title: (a, b) => shown(a).localeCompare(shown(b)), year: (a, b) => b.year - a.year, added: (a, b) => (b.createdAt || 0) - (a.createdAt || 0), time: (a, b) => minutesOf(b) - minutesOf(a) }[sort];
   return by ? out.slice().sort(by) : out;
 }
 export const genresOf = (list) => countOf(list.flatMap(m => m.genres || [])).slice(0, 30);

@@ -20,7 +20,7 @@ for (const layout of ['one file', 'parts']) {
   g.put('shifts.json', g.path(['My Apps', 'hub', 'mandarin']), { app: 'mandarin', contract: 2, updatedAt: '2026-12-23T05:00:00Z', me: { name: 'Dr Test Me', key: 'id:1' }, legend: {}, roster: { 'id:1': { name: 'Dr Test Me', unit: 'gp', days: {} } }, days: [day('2026-12-24', 'work'), day('2026-12-25', 'off'), day('2026-12-26', 'off'), day('2026-12-27', 'work')] });
   const ctx = await browser.newContext({ viewport: { width: 384, height: 832 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', timezoneId: 'Asia/Riyadh' });
   await g.attach(ctx); const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); p.setDefaultTimeout(60000);
-  await p.route(/anilist|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+  await p.route(/anilist|kitsu|jikan|openlibrary|googleapis\.com\/books|wikidata|wikipedia|steamstatic|musicbrainz|coverartarchive/, r => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
   await p.clock.install({ time: new Date('2026-12-25T11:00:00+03:00') });
   await p.goto(url); await p.waitForSelector('.first-go');
   check(await p.locator('.first-go').innerText() === 'Sign in with Google', 'the first screen offers the sign-in');

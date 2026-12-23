@@ -55,3 +55,10 @@ export function micButton(target, lang = 'en-GB') {
 export function download(name, text, type = 'text/markdown') {
   const a = h('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
+
+/** What a screen was left on (filters, sorting), kept on this device so a refresh changes nothing. ok: { field: value => is it still valid }. */
+export function keptView(key, ok) {
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
+  const start = Object.fromEntries(Object.entries(ok).filter(([k, f]) => { try { return saved[k] !== undefined && f(saved[k]); } catch { return false; } }).map(([k]) => [k, saved[k]]));
+  return { start, save: (o) => { try { localStorage.setItem(key, JSON.stringify(Object.fromEntries(Object.keys(ok).map(k => [k, o[k]])))); } catch {} } };
+}

@@ -181,11 +181,29 @@ console.log('shared links');
 console.log('covers');
 const CV = await import('../docs/js/covers.js');
 const nd = CV.needing(clone(fixture), '2026-11-16'); check(nd.length > 5 && nd[0].status === 'doing' && !nd.some(m => m.cover), `titles waiting for a cover: ${nd.length}, shelf first`);
-const tried = clone(fixture); tried.media.f2.coverTried = '2026-11-10'; tried.media.f4.coverTried = '2026-09-01';
-const nd2 = CV.needing(tried, '2026-11-16'); check(!nd2.some(m => m.id === 'f2') && nd2.some(m => m.id === 'f4'), 'tried this month: skipped; tried over 30 days ago: again');
+const tried = clone(fixture); tried.media.f2.coverTried = '2027-02-10'; tried.media.f4.coverTried = '2027-01-01'; tried.media.f5 && (tried.media.f5.coverTried = '2026-12-20');
+const nd2 = CV.needing(tried, '2027-02-16'); check(!nd2.some(m => m.id === 'f2') && nd2.some(m => m.id === 'f4'), 'nobody had one this month: skipped; over 30 days ago: again');
+{ const st = clone(fixture), id = nd[3].id; st.media[id].coverTried = '2026-12-20'; check(CV.needing(st, '2026-12-28').some(m => m.id === id), 'a mark from before 1.12 (perhaps only a catalogue that was down) is not believed');
+  st.media[id].coverTried = CV.KEEP_STICKER; check(!CV.needing(st, '2029-01-01').some(m => m.id === id), '"Use the sticker" stays a sticker');
+  const last = nd[nd.length - 1].id; check(CV.needing(clone(fixture), '2026-12-28', { first: [last] })[0].id === last && !CV.needing(clone(fixture), '2026-12-28', { skip: new Set([last]) }).some(m => m.id === last), 'what is on the screen comes first; what waits for a retry is left out'); }
 const sc = await CV.candidates({ kind: 'game', src: 'steam', extId: '440', title: 'x' }); check(sc[0].url.includes('/440/header.jpg'), 'Steam games use their header image, no look-up');
 globalThis.fetch = async (u) => ({ ok: true, json: async () => /wikipedia/.test(u) ? { query: { pages: { 1: { index: 1, title: 'Le Film Test', thumbnail: { source: 'https://upload.example/poster.jpg' } } } } } : {} });
-check(await CV.findCover({ kind: 'movie', title: 'Le Film Test', year: 2019 }, { check: async () => true }) === 'https://upload.example/poster.jpg', 'a film finds its poster on Wikipedia');
+check(await CV.findCover({ kind: 'movie', title: 'Le Film Test', year: 2019 }, { check: async () => true }) .then(r => r.url) === 'https://upload.example/poster.jpg', 'a film finds its poster on Wikipedia');
+{ // anime: one catalogue down, one empty, one answering
+  CV.setPace(0); const yes = { check: async () => true }, res = (status, j = {}) => ({ ok: status < 400, status, headers: { get: () => null }, json: async () => j }), asked = [];
+  const net = (map) => { CV.wake(); asked.length = 0; globalThis.fetch = async (u, o) => { asked.push(String(u)); for (const [re, f] of map) if (re.test(u)) return f(String(u), o); throw new TypeError('no network'); }; };
+  const jk = (title, url) => ({ title, images: { jpg: { image_url: url } } }), long = { kind: 'anime', title: 'Ano Hi Mita Hana no Namae wo Bokutachi wa Mada Shiranai.' };
+  net([[/anilist/, () => res(403)], [/kitsu/, () => res(500)], [/jikan/, () => res(200, { data: [jk('Something Else', 'https://x/no.jpg'), jk('Ano Hi Mita Hana no Namae wo Bokutachi wa Mada Shiranai.', 'https://x/yes.jpg')] })], [/wikipedia/, () => res(200)]]);
+  check((await CV.findCover(long, yes)).url === 'https://x/yes.jpg', 'AniList and Kitsu down: MyAnimeList answers, and the title that fits wins');
+  net([]); const none = await CV.findCover(long, yes); check(!none.url && !none.sure, 'no catalogue answers: not "nobody has one", so it is asked again soon');
+  net([[/anilist/, () => res(200, { data: { Page: { media: [] } } })], [/kitsu/, () => res(200, { data: [] })], [/jikan/, () => res(200, { data: [] })], [/wikipedia/, () => res(200)]]); const empty = await CV.findCover(long, yes); check(!empty.url && empty.sure, 'all answer and none has it: that is a real answer');
+  net([[/anilist/, () => res(429)], [/kitsu|jikan|wikipedia/, () => res(200, { data: [] })]]); await CV.findCover(long, yes); await CV.findCover({ ...long, title: 'Mitsudomoe' }, yes); check(asked.filter(u => /anilist/.test(u)).length === 1, 'a busy catalogue is left alone, not asked for every title');
+  net([[/anilist/, (u, o) => res(200, { data: { Page: { media: JSON.parse(o.body).variables.ids.slice(0, 40).map(i => ({ idMal: i, coverImage: { large: `https://a/${i}.jpg` } })) } } })], [/kitsu/, () => res(200, { data: [{ attributes: { externalId: '45' }, relationships: { item: { data: { type: 'anime', id: '9' } } } }], included: [{ type: 'anime', id: '9', attributes: { posterImage: { medium: 'https://k/45.jpg' } } }] })]]);
+  const bulk = await CV.byMal('anime', Array.from({ length: 50 }, (_, i) => String(i + 1))); check(bulk.answered && bulk.found.size === 41 && bulk.found.get('45') === 'https://k/45.jpg' && asked.length === 2, '50 titles in two questions: AniList in one go, Kitsu for what it missed');
+  check(CV.fit({ title: 'Shingeki no Kyojin: The Final Season' }, ['Shingeki no Kyojin: The Final Season']) === 3 && CV.fit({ title: 'Beastars 2nd Season' }, ['Bakemonogatari']) === 0, 'titles are compared before a picture is taken');
+  const ord = clone(fixture), key = (x) => M.filterShelf(Object.values(x.media), {}).map(m => m.id).join(), was = key(ord), id = Object.values(ord.media).find(m => !m.cover).id, cov = M.saveCovers(ord, { [id]: { cover: 'https://a/1.jpg' } });
+  check(cov.media[id].cover && key(cov) === was && cov.media[id].at === (ord.media[id].at || 0) + 1, 'saving a cover moves nothing in "Recent" and never looks newer than a real edit');
+}
 
 console.log(bad() ? `\n${bad()} FAILED` : '\nall passed');
 process.exit(bad() ? 1 : 0);

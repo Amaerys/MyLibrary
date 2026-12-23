@@ -1,4 +1,4 @@
-// Online catalogues for looking things up and for suggestions beyond your own backlog: AniList (anime, manga), Open Library and
+// Online catalogues for looking things up and for suggestions beyond your own backlog: AniList (anime, manga; MyAnimeList through Jikan and Kitsu when it is down), Open Library and
 // Google Books (books). All free, no key, CORS-enabled. Ported from Citrus Maxima's media.js; scores are the S–F tiers.
 import { mediaList, norm } from './media.js';
 import { tierText } from './tiers.js';
@@ -12,19 +12,39 @@ async function anilist(query, variables) {
   const j = await r.json().catch(() => ({})); if (j.errors?.length) throw new Error(j.errors[0].message === 'Private User' ? 'That AniList profile is private' : j.errors[0].message || 'AniList error'); if (!r.ok) throw new Error(`AniList ${r.status}`);
   return j.data;
 }
+/** Search anime or manga: AniList, and when it does not answer MyAnimeList (through Jikan), then Kitsu. */
 export async function searchAnime(q, kind = 'anime') {
+  let err; for (const f of [searchAniList, searchJikan, searchKitsu]) try { return await f(q, kind); } catch (e) { err ||= e; }
+  throw err;
+}
+const get = async (url) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 9000); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error(`${new URL(url).hostname} ${r.status}`); return await r.json(); } finally { clearTimeout(t); } };
+async function searchAniList(q, kind) {
   const d = await anilist(`query($q:String){Page(perPage:8){media(search:$q,type:${kind === 'manga' ? 'MANGA' : 'ANIME'},sort:SEARCH_MATCH){id idMal title{romaji english} episodes chapters volumes seasonYear startDate{year} genres coverImage{medium}}}}`, { q });
   return (d.Page?.media || []).map(m => ({ kind, title: m.title.english || m.title.romaji, orig: m.title.english && m.title.romaji ? m.title.romaji : '', malId: m.idMal ? String(m.idMal) : '', year: m.seasonYear || m.startDate?.year || 0, total: (kind === 'manga' ? m.chapters || m.volumes : m.episodes) || 0, genres: m.genres || [], cover: m.coverImage?.medium || '', src: 'anilist', extId: m.id }));
+}
+async function searchJikan(q, kind) {
+  const d = await get(`https://api.jikan.moe/v4/${kind === 'manga' ? 'manga' : 'anime'}?q=${encodeURIComponent(q.slice(0, 80))}&limit=8`);
+  return (d.data || []).map(m => { const en = m.title_english || '', t = m.title || ''; return { kind, title: en || t, orig: en && t !== en ? t : '', malId: String(m.mal_id), year: m.year || +String(m.aired?.from || m.published?.from || '').slice(0, 4) || 0, total: (kind === 'manga' ? m.chapters || m.volumes : m.episodes) || 0, genres: (m.genres || []).map(g => g.name), cover: m.images?.jpg?.image_url || '', src: 'mal', extId: String(m.mal_id) }; });
+}
+async function searchKitsu(q, kind) {
+  const d = await get(`https://kitsu.io/api/edge/${kind === 'manga' ? 'manga' : 'anime'}?filter[text]=${encodeURIComponent(q)}&page[limit]=8`);
+  return (d.data || []).map(x => { const a = x.attributes || {}, en = a.titles?.en || '', t = a.canonicalTitle || en; return { kind, title: en || t, orig: en && t !== en ? t : '', year: +String(a.startDate || '').slice(0, 4) || 0, total: (kind === 'manga' ? a.chapterCount || a.volumeCount : a.episodeCount) || 0, genres: [], cover: a.posterImage?.small || '', src: 'manual', extId: '' }; });
+}
+/** What MyAnimeList readers recommend beside a title, in the shape AniList gives it; null when that does not answer either. */
+async function likeOnMal(m, kind) {
+  const id = m.malId || (m.src === 'mal' && m.extId); if (!/^\d+$/.test(id || '')) return null;
+  try { const d = await get(`https://api.jikan.moe/v4/${kind === 'manga' ? 'manga' : 'anime'}/${id}/recommendations`); await new Promise(r => setTimeout(r, 400));
+    return { Media: { recommendations: { nodes: (d.data || []).slice(0, 6).map(x => ({ mediaRecommendation: { id: `mal${x.entry.mal_id}`, idMal: x.entry.mal_id, title: { romaji: x.entry.title }, coverImage: { medium: x.entry.images?.jpg?.image_url || '' } } })) } } }; } catch { return null; }
 }
 export async function animeSuggestions(s, dismissed = [], kind = 'anime') {
   const top = rec(s.media).filter(m => m.kind === kind && (m.src === 'anilist' || m.src === 'mal') && m.extId && m.status === 'done' && m.score >= 8).sort((a, b) => b.score - a.score).slice(0, 5);
   const mine = rec(s.media).filter(m => m.kind === kind), have = new Set(mine.flatMap(m => [norm(m.title), norm(m.orig)]).filter(Boolean)), mals = new Set(mine.map(m => m.malId).filter(Boolean)), seen = new Set(), out = [];
   for (const m of top) {
-    let d; try { d = await anilist(`query($id:Int){Media(${m.src === 'mal' ? 'idMal' : 'id'}:$id,type:${kind === 'manga' ? 'MANGA' : 'ANIME'}){recommendations(perPage:6,sort:RATING_DESC){nodes{rating mediaRecommendation{id idMal title{romaji english} episodes chapters volumes seasonYear startDate{year} genres coverImage{medium} averageScore}}}}}`, { id: +m.extId }); } catch { continue; }
+    let d; try { d = await anilist(`query($id:Int){Media(${m.src === 'mal' ? 'idMal' : 'id'}:$id,type:${kind === 'manga' ? 'MANGA' : 'ANIME'}){recommendations(perPage:6,sort:RATING_DESC){nodes{rating mediaRecommendation{id idMal title{romaji english} episodes chapters volumes seasonYear startDate{year} genres coverImage{medium} averageScore}}}}}`, { id: +m.extId }); } catch { d = await likeOnMal(m, kind); if (!d) continue; }
     for (const n of d.Media?.recommendations?.nodes || []) {
       const r = n.mediaRecommendation; if (!r) continue; const title = r.title.english || r.title.romaji;
       if (have.has(norm(title)) || (r.title.romaji && have.has(norm(r.title.romaji))) || (r.idMal && mals.has(String(r.idMal))) || seen.has(r.id) || dismissed.includes(`anilist:${r.id}`)) continue; seen.add(r.id);
-      out.push({ key: `anilist:${r.id}`, item: { kind, title, orig: r.title.english && r.title.romaji ? r.title.romaji : '', malId: r.idMal ? String(r.idMal) : '', year: r.seasonYear || r.startDate?.year || 0, total: (kind === 'manga' ? r.chapters || r.volumes : r.episodes) || 0, genres: r.genres || [], cover: r.coverImage?.medium || '', src: 'anilist', extId: r.id, status: 'planned' }, reason: `Because ${m.title} got a ${tierText(m.score)}`, score: r.averageScore ? `${r.averageScore}%` : '' });
+      out.push({ key: `anilist:${r.id}`, item: { kind, title, orig: r.title.english && r.title.romaji ? r.title.romaji : '', malId: r.idMal ? String(r.idMal) : '', year: r.seasonYear || r.startDate?.year || 0, total: (kind === 'manga' ? r.chapters || r.volumes : r.episodes) || 0, genres: r.genres || [], cover: r.coverImage?.medium || '', src: String(r.id).startsWith('mal') ? 'mal' : 'anilist', extId: String(r.id).replace('mal', ''), status: 'planned' }, reason: `Because ${m.title} got a ${tierText(m.score)}`, score: r.averageScore ? `${r.averageScore}%` : '' });
     }
   }
   return out.slice(0, 12);

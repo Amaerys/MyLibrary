@@ -4,11 +4,12 @@
 import { h, toast } from './util.js';
 import * as M from './media.js';
 import * as CZ from './custom.js';
-import { ctx, S, up, undoToast, plural } from './bits.js';
+import { ctx, S, up, undoToast, plural, keptView } from './bits.js';
 import { coverEl, kindChips, empty, sticker, tierBadge } from './ui.js';
 
 const rt = { kind: '', dump: '', dumpKind: 'movie', showSomeday: false, showNo: false, focusDump: false, more: 40 };
-export function backlogPart(p) { if (p === 'dump') rt.focusDump = true; else if (M.KINDS.some(k => k.id === p)) rt.kind = p; }
+const kept = keptView('sudachi.backfilters', { kind: (v) => !v || M.KINDS.some(k => k.id === v), showSomeday: (v) => typeof v === 'boolean', showNo: (v) => typeof v === 'boolean' }); Object.assign(rt, kept.start);   // as you left it, also after a refresh
+export function backlogPart(p) { if (p === 'dump') rt.focusDump = true; else if (M.KINDS.some(k => k.id === p)) { rt.kind = p; kept.save(rt); } }
 const fmtH = (min) => { const x = Math.round(min / 6) / 10; return x ? `${x % 1 ? x.toFixed(1) : x}h` : 'never played'; };
 
 function dumpCard() {
@@ -44,8 +45,8 @@ export function renderBacklog() {
   const someday = all.filter(m => m.triage === 'someday' && kinds.includes(m.kind)), no = Object.values(s.media || {}).filter(m => m.status === 'planned' && m.triage === 'no' && kinds.includes(m.kind));
   return [h('div', { class: 'lib-head' }, h('h1', {}, 'Backlog'), sticker(`${all.length.toLocaleString('en')} waiting`, 'lime')),
     dumpCard(), steamPile(),
-    kindChips(rt.kind, (k) => { rt.kind = k; rt.more = 40; ctx.render(); }, { counts }),
+    kindChips(rt.kind, (k) => { rt.kind = k; rt.more = 40; kept.save(rt); ctx.render(); }, { counts }),
     ranked.length ? h('div', { class: 'card list' }, h('div', { class: 'title' }, 'Best fit first'), ...ranked.slice(0, rt.more).map(r => blRow(r.media, r.reason)), ranked.length > rt.more ? h('button', { class: 'btn sm ghost more-btn', onClick: () => { rt.more += 80; ctx.render(); } }, `Show ${Math.min(80, ranked.length - rt.more)} more`) : null) : empty('Nothing waiting here. Dump some titles above, or import a watchlist.'),
-    someday.length ? h('details', { class: 'card', open: rt.showSomeday, onToggle: (e) => { rt.showSomeday = e.currentTarget.open; } }, h('summary', { class: 'small' }, `Someday (${someday.length})`), ...someday.slice(0, 200).map(m => blRow(m, M.SRC_NAME[m.src] === 'Steam' ? fmtH(m.minutes) : ''))) : null,
-    no.length ? h('details', { class: 'card', open: rt.showNo, onToggle: (e) => { rt.showNo = e.currentTarget.open; } }, h('summary', { class: 'small' }, `Not for me (${no.length})`), ...no.slice(0, 200).map(m => h('div', { class: 'lrow static' }, coverEl(m, 'sm'), h('div', { class: 'grow small' }, M.shown(m)), h('button', { class: 'btn sm ghost', onClick: () => up(x => M.triage(x, m.id, 'someday')) }, 'Bring back')))) : null];
+    someday.length ? h('details', { class: 'card', open: rt.showSomeday, onToggle: (e) => { rt.showSomeday = e.currentTarget.open; kept.save(rt); } }, h('summary', { class: 'small' }, `Someday (${someday.length})`), ...someday.slice(0, 200).map(m => blRow(m, M.SRC_NAME[m.src] === 'Steam' ? fmtH(m.minutes) : ''))) : null,
+    no.length ? h('details', { class: 'card', open: rt.showNo, onToggle: (e) => { rt.showNo = e.currentTarget.open; kept.save(rt); } }, h('summary', { class: 'small' }, `Not for me (${no.length})`), ...no.slice(0, 200).map(m => h('div', { class: 'lrow static' }, coverEl(m, 'sm'), h('div', { class: 'grow small' }, M.shown(m)), h('button', { class: 'btn sm ghost', onClick: () => up(x => M.triage(x, m.id, 'someday')) }, 'Bring back')))) : null];
 }

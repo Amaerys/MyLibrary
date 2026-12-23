@@ -12,11 +12,23 @@ export const tiltOf = (m) => ((hash(m.id || m.title) % 9) - 4) * 0.6;
 const initials = (t) => String(t).replace(/\(.*?\)/g, '').trim().split(/\s+/).filter(w => /\p{L}|\d/u.test(w[0] || '')).slice(0, 2).map(w => [...w][0].toUpperCase()).join('') || '✦';
 /** A cover: the real image when there is one (and covers are on), otherwise a sticker made from the title. */
 export function coverEl(m, cls = '') {
+  const box = h('div', { class: `cover k-${m.kind} ${cls}`, 'data-cv': m.id || null, style: { '--tilt': `${tiltOf(m)}deg` } });
+  fillCover(box, m); return box;
+}
+function fillCover(box, m) {
   const k = M.kindOf(m.kind), [a, b] = PALETTES[hash(m.title) % PALETTES.length], showReal = m.cover && CZ.custom(S()).look.covers;
-  const gen = h('div', { class: 'cv-gen', style: { '--a': a, '--b': b } }, h('span', { class: 'cv-emoji', 'aria-hidden': 'true' }, k.emoji), h('b', {}, initials(M.shown(m))), h('i', { class: 'cv-tape', 'aria-hidden': 'true' }));
-  const box = h('div', { class: `cover k-${m.kind} ${cls}`, style: { '--tilt': `${tiltOf(m)}deg` } });
-  if (showReal) { const img = h('img', { src: m.cover, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', onError: () => img.replaceWith(gen) }); box.append(img); } else box.append(gen);
-  return box;
+  const gen = () => { box.dataset.bare = '1'; return h('div', { class: 'cv-gen', style: { '--a': a, '--b': b } }, h('span', { class: 'cv-emoji', 'aria-hidden': 'true' }, k.emoji), h('b', {}, initials(M.shown(m))), h('i', { class: 'cv-tape', 'aria-hidden': 'true' })); };
+  delete box.dataset.bare;
+  // a saved picture that no longer loads: the sticker for now, and the catalogues are asked again
+  const img = showReal && h('img', { src: m.cover, alt: '', loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', onError: () => { img.replaceWith(gen()); ctx.coverBroke?.(m.id, m.cover); } });
+  box.replaceChildren(img || gen());
+}
+/** Put pictures that were just found into the page as it stands, without drawing the page again (no jump, no lost typing). */
+export function showCovers(ids) { for (const id of ids) { const m = S().media?.[id]; if (m) for (const box of document.querySelectorAll(`.cover[data-cv="${CSS.escape(id)}"]`)) fillCover(box, m); } }
+/** The titles that show a sticker now: what you can see first, then the rest of the page from top to bottom. */
+export function bareOnPage() {
+  const seen = [], rest = []; for (const el of document.querySelectorAll('.cover[data-bare][data-cv]')) { const r = el.getBoundingClientRect(); (r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && r.width ? seen : rest).push(el.dataset.cv); }
+  return { seen: [...new Set(seen)], all: [...new Set([...seen, ...rest])] };
 }
 /** "A+" badge (dashed when converted from another site). */
 export function tierBadge(score, { auto = false, big = false, src = '' } = {}) {

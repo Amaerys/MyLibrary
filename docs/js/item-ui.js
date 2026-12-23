@@ -123,7 +123,7 @@ export function coverSheet(id) {
   const m = S().media?.[id]; if (!m) return;
   const grid = h('div', { class: 'cv-pick' }, h('div', { class: 'tiny dim' }, navigator.onLine ? 'Looking in the catalogues…' : 'Offline: connect to look for covers.'));
   const url = h('input', { type: 'url', placeholder: 'Or paste an image address (https://…)', 'aria-label': 'Cover image address', value: m.cover || '' });
-  const set = (u) => { const before = S(); up(s => M.updateMedia(s, id, { cover: u, coverTried: keyOf(new Date()) })); close(); undoToast(u ? 'Cover saved' : 'Back to the sticker', before); };
+  const set = (u) => { const before = S(); up(s => M.updateMedia(s, id, { cover: u, coverTried: u ? keyOf(new Date()) : CV.KEEP_STICKER })); close(); undoToast(u ? 'Cover saved' : 'Back to the sticker', before); };
   const { close } = ctx.sheet([h('h2', {}, `Cover for ${M.shown(m)}`), h('div', { class: 'tiny dim' }, 'Only the address is saved; the picture loads from the site.'), grid, field('', url),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary', onClick: () => { const u = url.value.trim(); if (u && !/^https:\/\//.test(u)) return toast('An https:// address, please', 'err'); set(u); } }, 'Use this address'), m.cover ? h('button', { class: 'btn ghost', onClick: () => set('') }, 'Use the sticker') : null)]);
   if (navigator.onLine) CV.candidates(m).then(list => { if (!list.length) { grid.replaceChildren(h('div', { class: 'tiny dim' }, 'Nothing found. Check the title and year in Edit details, or paste an address.')); return; }

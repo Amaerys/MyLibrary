@@ -24,12 +24,12 @@ import * as VU from './review-ui.js';
 import * as IU from './import-ui.js';
 import * as IT from './item-ui.js';
 import { ctx } from './bits.js';
-import { coverEl } from './ui.js';
+import { coverEl, showCovers, bareOnPage } from './ui.js';
 import * as CV from './covers.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.11.0';
+export const VERSION = '1.12.0';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -74,7 +74,7 @@ async function boot() {
     else if (e.key === 'i') { IU.importSheet(); e.preventDefault(); }
     else if (e.key === '?') { shortcutsSheet(); e.preventDefault(); }
   });
-  window.addEventListener('online', () => { rt.online = true; renderSync(); setTimeout(() => { if (G.isSignedIn()) refreshAll(false); }, 1500); });   // back online: save what waited
+  window.addEventListener('online', () => { rt.online = true; renderSync(); CV.wake(); coversSoon(); setTimeout(() => { if (G.isSignedIn()) refreshAll(false); }, 1500); });   // back online: save what waited
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
   Object.assign(ctx, { S, update: (fn) => store.update(fn), sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), undoTo, cheer,
     goals: () => rt.hub.goals || { aims: [] }, kinds: kindsOf, hasShifts: () => R.has(), signedIn: () => G.isSignedIn(), wasSignedIn: () => G.wasSignedIn(), syncing: () => rt.syncing, signIn, migrateNow, importSheet: (w) => IU.importSheet(w),
@@ -252,7 +252,7 @@ function render() {
   if (keep) { const i = el.querySelector(keep); if (i) { i.focus({ preventScroll: true }); try { const p = caret ?? i.value.length; i.setSelectionRange(p, p); } catch {} } }
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
   const pt = document.getElementById('pageTitle'); if (pt) pt.textContent = rt.view === 'today' ? '' : VIEW_NAMES[rt.view];
-  renderBoard();
+  renderBoard(); coversSoon();
 }
 /** The board beside every tab on a wide screen (1600 px+); nothing is built on smaller screens. */
 const wide = window.matchMedia?.(BD.WIDE);
@@ -495,21 +495,40 @@ async function publish() {
   const feed = HUB.buildFeed(S()), wrote = localStorage.getItem('sudachi.feed'); if (feed.entries.length || wrote) { await G.writeOwnFile(S().settings.driveFolder, HUB.FEED_FILE, feed, { omit: ['updatedAt'] }); if (!wrote) try { localStorage.setItem('sudachi.feed', '1'); } catch {} }
   rt.publishedAt = Date.now();
 }
-// Covers by themselves: titles without a picture get one from the catalogues, a few at a time in the background (only the
-// image's address is saved; the picture loads from the site and the browser caches it).
-let coverTimer = null, coverBusy = false, coverDone = 0;
-function coversSoon(ms = 5000) { if (coverBusy || !rt.online || !CZ.custom(S()).look.covers) return; clearTimeout(coverTimer); coverTimer = setTimeout(fillCovers, ms); }
+// Covers by themselves: titles without a picture get one from the catalogues, in the background, what is on the screen first (only
+// the image's address is saved; the picture loads from the site and the browser caches it). A catalogue that did not answer is
+// asked again a few minutes later; "nobody has one" waits 30 days.
+const COVER_WALL = 400;   // titles looked up one by one per visit when they are not on the screen; those on the screen always are
+let coverTimer = null, coverBusy = false, coverDone = 0, coverIdle = false;
+const coverLater = new Map(), coverAsked = new Set(), coverBad = new Map();   // id → when to try again; MAL ids asked in bulk; id → a saved address that no longer loads
+function coversSoon(ms = 1500) { if (coverBusy || !rt.online || !CZ.custom(S()).look.covers) return; clearTimeout(coverTimer); coverTimer = setTimeout(fillCovers, ms); }
+function keepCovers(found) { const ids = Object.keys(found); if (!ids.length) return; store.update(s => M.saveCovers(s, found), { silent: true }); showCovers(ids.filter(id => found[id].cover)); }
 async function fillCovers() {
-  if (coverBusy || !navigator.onLine || document.visibilityState !== 'visible' || coverDone >= 150) return;
-  const todo = CV.needing(S()).slice(0, 6); if (!todo.length) return;
-  coverBusy = true; const found = {};
-  try { for (const m of todo) { found[m.id] = await CV.findCover(m).catch(() => ''); await new Promise(r => setTimeout(r, 1100)); } }   // MusicBrainz asks for about one request a second
-  finally { coverBusy = false; }
-  coverDone += todo.length; const t = keyOf(new Date());
-  store.update(s => { const media = { ...s.media }; for (const [id, url] of Object.entries(found)) if (media[id] && !media[id].cover) media[id] = { ...media[id], ...(url ? { cover: url } : {}), coverTried: t, at: Date.now() }; return { ...s, media }; }, { silent: document.querySelector('.sheet-bg, .story, .search') ? true : false });
-  coversSoon(1500);
+  if (coverBusy || !navigator.onLine || document.visibilityState !== 'visible') return;
+  const now = Date.now(), skip = new Set([...coverLater].filter(([, t]) => t > now).map(([id]) => id)), page = bareOnPage(), media = S().media || {};
+  const todo = [...[...coverBad.keys()].filter(id => media[id]?.cover === coverBad.get(id) && !skip.has(id)).map(id => media[id]), ...CV.needing(S(), undefined, { first: page.all, skip })];
+  if (!todo.length) { if (skip.size) coversSoon(5 * 60000); return; }
+  coverBusy = true;
+  try {
+    // many at once: anime and manga that carry their MyAnimeList id
+    for (const kind of ['anime', 'manga']) {
+      const by = new Map(todo.filter(m => m.kind === kind && /^\d+$/.test(m.malId || '') && !m.cover && !coverAsked.has(kind + m.malId)).slice(0, 200).map(m => [m.malId, m.id]));
+      if (!by.size) continue; for (const id of by.keys()) coverAsked.add(kind + id);
+      const { found } = await CV.byMal(kind, [...by.keys()]); keepCovers(Object.fromEntries([...found].filter(([mal]) => by.has(mal) && !S().media?.[by.get(mal)]?.cover).map(([mal, url]) => [by.get(mal), { cover: url }])));
+    }
+    // the rest one by one, a few side by side (each catalogue keeps its own pace)
+    const t = keyOf(new Date()), next = todo.filter(m => coverBad.has(m.id) || (S().media?.[m.id] && !S().media[m.id].cover)).filter(m => page.all.includes(m.id) || coverBad.has(m.id) || coverDone < COVER_WALL).slice(0, 4);
+    await Promise.all(next.map(async m => {
+      const bad = coverBad.get(m.id) || '', { url, sure } = await CV.findCover(m, { not: bad }).catch(() => ({ url: '', sure: false })), cur = S().media?.[m.id]; coverDone++; coverBad.delete(m.id);
+      if (!cur || (cur.cover && cur.cover !== bad)) return;
+      if (url) keepCovers({ [m.id]: { cover: url } }); else { coverLater.set(m.id, Date.now() + (sure ? 86400000 : 5 * 60000)); if (sure && !bad) keepCovers({ [m.id]: { coverTried: t } }); }
+    }));
+    if (!next.length) { if (skip.size) coversSoon(5 * 60000); coverIdle = true; }
+  } finally { coverBusy = false; }
+  if (coverIdle) coverIdle = false; else coversSoon(300);
 }
-ctx.findCovers = () => { coverDone = 0; coversSoon(100); };
+ctx.findCovers = () => { coverDone = 0; coverLater.clear(); coverAsked.clear(); CV.wake(); coversSoon(100); };
+ctx.coverBroke = (id, url) => { if (navigator.onLine && S().media?.[id] && !coverBad.has(id) && !coverLater.has(id)) { coverBad.set(id, url); coversSoon(); } };
 /** Steam syncs on its own at most every 6 hours (only with the relay and a Steam profile set). */
 function steamDue() { const st = S().meta?.steam; return !!(S().meta?.relay && st?.id && st.last && Date.now() - (st.at || 0) > 6 * 3600000); }
 

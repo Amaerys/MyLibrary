@@ -5,10 +5,11 @@ import { h, toast, keyOf, MONTHS } from './util.js';
 import * as M from './media.js';
 import * as RV from './review.js';
 import { TIERS, tierOf, spread, convertAll } from './tiers.js';
-import { ctx, S, up, plural } from './bits.js';
+import { ctx, S, up, plural, keptView } from './bits.js';
 import { coverEl, tierBadge, sticker, empty } from './ui.js';
 
-const rt = { mode: 'month', key: '' };
+const kept = keptView('sudachi.revmode', { mode: (v) => v === 'month' || v === 'year' });
+const rt = { mode: 'month', key: '', ...kept.start };
 export function reviewPart(p) { if (/^\d{4}$/.test(p)) { rt.mode = 'year'; rt.key = p; } else if (/^\d{4}-\d\d$/.test(p)) { rt.mode = 'month'; rt.key = p; } else if (p === 'year') rt.mode = 'year'; else if (p === 'story') setTimeout(() => playStory(currentReview()), 200); }
 const nowKey = (mode) => mode === 'year' ? String(new Date().getFullYear()) : keyOf(new Date()).slice(0, 7);
 function keys() { const l = RV.periodsWithData(S(), rt.mode), cur = nowKey(rt.mode); return [...new Set([cur, ...l])].sort().reverse(); }
@@ -81,7 +82,7 @@ export function renderReview() {
   const s = S(); if (!Object.keys(s.media || {}).length) return [h('h1', {}, 'Review'), empty('Finish something and your first month in review appears here.')];
   const ks = keys(); if (!ks.includes(rt.key)) rt.key = ks[0];
   const r = currentReview(), w = r.w;
-  const head = h('div', { class: 'lib-head' }, h('h1', {}, 'Review'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Months or years' }, ...[['month', 'Months'], ['year', 'Years']].map(([m, l]) => h('button', { class: rt.mode === m ? 'active' : '', 'aria-pressed': String(rt.mode === m), onClick: () => { rt.mode = m; rt.key = ''; ctx.render(); } }, l))),
+  const head = h('div', { class: 'lib-head' }, h('h1', {}, 'Review'), h('div', { class: 'seg', role: 'group', 'aria-label': 'Months or years' }, ...[['month', 'Months'], ['year', 'Years']].map(([m, l]) => h('button', { class: rt.mode === m ? 'active' : '', 'aria-pressed': String(rt.mode === m), onClick: () => { rt.mode = m; rt.key = ''; kept.save(rt); ctx.render(); } }, l))),
     h('select', { class: 'filter right', 'aria-label': 'Which period', onChange: (e) => { rt.key = e.target.value; ctx.render(); } }, ...ks.map(k => h('option', { value: k, selected: k === r.key }, RV.periodOf(k).label))));
   const hero = h('div', { class: 'card hero rv-hero' }, sticker(r.kind === 'year' ? 'Year in review' : 'Month in review', 'pink'), h('div', { class: 'rv-label' }, r.label),
     h('div', { class: 'rv-stats' }, ...[[r.n, 'finished'], [`${r.hours}h`, 'spent'], [r.activeDays, 'active days'], [r.streak, 'day run']].map(([b, l]) => h('div', {}, h('b', {}, String(b)), h('small', {}, l)))),
