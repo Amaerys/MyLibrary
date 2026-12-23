@@ -35,6 +35,12 @@ console.log('a tired evening, on the phone');
   check(!errors.length, `no page errors ${errors.slice(0, 2).join(' | ')}`); await ctx.close();
 }
 
+console.log('a saved note');
+{
+  const seed = structuredClone(state); seed.media.b1.review = 'What I thought of it'; const { p, ctx } = await page(browser, { width: 384, height: 832, time, seed, shifts }); await quiet(p); await p.goto(url); await sleep(600);
+  await p.click('.shelf .pc:has-text("A Made-Up Novel") .pc-hit'); await sleep(300); check(await p.inputValue('.sheet textarea.note') === 'What I thought of it', 'shows in its box when the title is opened again'); await ctx.close();
+}
+
 console.log('the keyboard');
 {
   const { p, ctx, errors } = await page(browser, { time, seed: state, shifts }); await p.goto(url); await sleep(600);
