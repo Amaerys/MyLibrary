@@ -33,7 +33,7 @@ export default {
         const r = await fetch(t.url, { headers: { accept: 'application/json', 'user-agent': UA }, cf: { cacheTtlByStatus: { '200-299': t.ttl, '300-599': 0 }, cacheEverything: true }, signal: AbortSignal.timeout(12000) });
         const text = await r.text(), good = /json/.test(r.headers.get('content-type') || '') || /^\s*[{[]/.test(text);
         if (r.status === 404) return json({ error: 'nobody by that name' }, 404, { 'x-mylibrary': '1' });
-        if (r.status === 429 || r.status === 503) return json({ error: 'busy' }, 429, { 'retry-after': r.headers.get('retry-after') || r.headers.get('x-ratelimit-reset-in') || '30' });
+        if ((r.status === 429 || r.status === 503) && i) return json({ error: 'busy' }, 429, { 'retry-after': r.headers.get('retry-after') || r.headers.get('x-ratelimit-reset-in') || '30' });
         if (r.ok && good) return json(text);
       } catch { /* once more */ }
       await new Promise((r) => setTimeout(r, 700));

@@ -55,7 +55,8 @@ export const songsOf = (a) => Object.keys(a?.k || {}).length;
 /** How many different songs this album needs: your number, or half of a short one (never one song alone). */
 export const needOf = (a, want = DEFAULT_SONGS) => a?.i?.total ? Math.max(2, Math.min(want, Math.ceil(a.i.total / 2))) : want;
 const single = (a) => a.i?.type === 'Single' || (!a.i?.type && songsOf(a) < 2 && !!a.k?.[norm(a.t)]);
-export const isReady = (a, want) => !a.id && !single(a) && !a.i?.mix && songsOf(a) >= needOf(a, want);
+/** Ready to come in. Looked up first; when MusicBrainz stays silent on two visits, songs enough by one artist on a named album are enough. */
+export const isReady = (a, want) => !a.id && (!!a.i || (a.miss || 0) > 1) && !single(a) && !a.i?.mix && songsOf(a) >= needOf(a, want);
 
 // ── the network
 export class NoUser extends Error {}
@@ -88,9 +89,9 @@ async function bySong(track, artist) {
 }
 /** Looks up what the ledger does not know yet, a few questions per visit: albums that are nearly there, and songs without an album. */
 export async function lookUp(led, { want = DEFAULT_SONGS, most = 40, onStep = () => {} } = {}) {
-  let out = led, asked = 0;
-  for (const [k, a] of Object.entries(led.albums).sort((x, y) => songsOf(y[1]) - songsOf(x[1]))) { if (a.i || a.id || songsOf(a) < 2 || asked >= most) continue; asked++; let i = a.rel ? await byRelease(a.rel) : null; if (!i || !near(cleanAlbum(i.title), a.t)) i = await byName(a.t, a.a); out = { ...out, albums: { ...out.albums, [k]: { ...out.albums[k], i: i || { type: '' } } } }; onStep(out); }
-  for (const [sk, x] of Object.entries(led.lone).sort((a, b) => b[1].n - a[1].n)) { if (x.no || asked >= most) continue; asked++; let i = x.rel ? await byRelease(x.rel) : null; if (!i || i.type === 'Single' || i.mix) i = await bySong(x.t, x.a); out = settle(out, sk, i); onStep(out); }
+  let out = led, asked = 0, lost = 0;   // three questions in a row without an answer: enough for this visit; what is known already stays
+  for (const [k, a] of Object.entries(led.albums).sort((x, y) => songsOf(y[1]) - songsOf(x[1]))) { if (a.i || a.id || songsOf(a) < 2 || asked >= most) continue; asked++; let i; try { i = a.rel ? await byRelease(a.rel) : null; if (!i || !near(cleanAlbum(i.title), a.t)) i = await byName(a.t, a.a); lost = 0; } catch { out = { ...out, albums: { ...out.albums, [k]: { ...out.albums[k], miss: (a.miss || 0) + 1 } } }; if (++lost > 2) return out; continue; } out = { ...out, albums: { ...out.albums, [k]: { ...out.albums[k], i: i || { type: '' } } } }; onStep(out); }
+  for (const [sk, x] of Object.entries(led.lone).sort((a, b) => b[1].n - a[1].n)) { if (x.no || asked >= most) continue; asked++; let i; try { i = x.rel ? await byRelease(x.rel) : null; if (!i || i.type === 'Single' || i.mix) i = await bySong(x.t, x.a); lost = 0; } catch { if (++lost > 2) return out; continue; } out = settle(out, sk, i); onStep(out); }
   return out;
 }
 
