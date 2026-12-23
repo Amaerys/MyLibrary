@@ -29,6 +29,14 @@ export function buildFeed(s, now = new Date()) {
   }
   return { app: 'sudachi', kind: 'journal-feed', contract: 1, updatedAt: now.toISOString(), entries: entries.sort((a, b) => b.date.localeCompare(a.date)) };
 }
+/** Your year in Citrus: a few counts for each month of this year and last, nothing else. { 'YYYY-MM': {…} } */
+export function buildMonths(s, now = new Date()) {
+  const from = `${now.getFullYear() - 1}-01`, to = keyOf(now), out = {}, at = (d) => (/^\d{4}-\d\d-\d\d$/.test(d || '') && d <= to && d.slice(0, 7) >= from ? (out[d.slice(0, 7)] ||= { finished: 0, german: 0 }) : null);
+  for (const m of Object.values(s.media || {})) for (const f of M.finishesOf(m)) { const x = at(f.d); if (x) x.finished++; }
+  for (const [d, min] of Object.entries(M.germanBetween(s, `${from}-01`, to).days || {})) { const x = at(d); if (x) x.german += min; }
+  for (const x of Object.values(out)) x.german = Math.round(x.german);
+  return out;
+}
 /** status.json for Citrus (HUB.md v2). */
 export function buildStatus(s, now = new Date()) {
   const t = keyOf(now), wk = M.thisWeek(s, now), mo = M.thisMonth(s, now), shelf = M.nowPlaying(s), old = M.stale(s, now), pick = P.pickToday(s, now), goals = M.goalsProgress(s, now);
@@ -66,6 +74,7 @@ export function buildStatus(s, now = new Date()) {
     asks: [], metrics, pending, inbox: [], actions,
     drive: { byTag: true },   // claude/drive-layout.md: Sudachi finds its folders by tag, so Citrus may move them
     extra: {
+      months: buildMonths(s, now),
       german: { today: Math.round(de.days[t] || 0), week: Math.round(deWeek), days: de.days },
       week: counts(wk), month: counts(mo),
       now: shelf.slice(0, 6).map(m => ({ kind: m.kind, title: M.shown(m), progress: m.progress || 0, total: m.total || 0 })),

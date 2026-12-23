@@ -11,7 +11,7 @@ import * as C from './catalog.js';
 import * as CZ from './custom.js';
 import { ctx, S, up, undoToast, plural } from './bits.js';
 import { coverEl, posterCard, row, progressText, tierBadge, empty, sticker } from './ui.js';
-import { finishSheet, addSheet, logSheet, stepOn, STEP, STEP_L } from './item-ui.js';
+import { finishSheet, addSheet, logSheet, stepOn, whereSheet, canPlace, STEP, STEP_L } from './item-ui.js';
 import { germanCard, germanWeek } from './german.js';
 import * as R from './roster.js';
 
@@ -29,13 +29,15 @@ export function plusMenu() {
       opt('🧠', 'Brain dump', 'Type a list of things you want to get to', () => ctx.go('backlog', 'dump')),
       opt('⇣', 'Import lists', 'IMDb, Goodreads, MyAnimeList, RateYourMusic, Steam', () => ctx.importSheet()))]);
 }
+/** "p. 120 / 340", a button: tap it to say exactly where you are. */
+const placeBtn = (m) => { const t = progressText(m) || M.statusWord(m.kind, m.status); return canPlace(m) ? h('button', { type: 'button', class: 'pc-at', 'aria-label': `${M.shown(m)}: ${t}. Say where you are now`, onClick: () => whereSheet(m.id) }, h('span', {}, t)) : h('div', { class: 'pc-s' }, t); };
 function pickCard(res) {
   const { day, picks } = res, p = picks[rt.pickAt % Math.max(1, picks.length)];
   if (!p) return h('div', { class: 'card hero pick' }, h('div', { class: 'big' }, 'Nothing to pick yet'), h('div', { class: 'small muted' }, 'Add a few things to your backlog or the shelf, and MyLibrary will choose one for your day.'));
   const m = S().media[p.id];
   return h('div', { class: 'card hero pick' }, h('div', { class: 'row' }, sticker(day.kind === 'day' || new Date().getHours() >= 17 ? 'Pick for tonight' : 'Pick for today', 'pink'), M.isGerman(m) ? h('span', { class: 'chip', title: 'Counts as German study' }, '🇩🇪') : null,
     picks.length > 1 ? h('button', { class: 'btn ghost sm right pk-more', 'aria-label': 'Another pick', onClick: () => { rt.pickAt++; ctx.render(); } }, 'Another ›') : null),   // the kind of day is in the header now
-    h('div', { class: 'pk-body' }, coverEl(m, 'md'), h('div', { class: 'grow' }, h('div', { class: 'pk-t' }, p.title), h('div', { class: 'small muted' }, p.why), h('div', { class: 'row wrap pk-meta' }, h('span', { class: 'chip' }, `⏱ ${p.label}`), tierBadge(m.score, { auto: m.auto, src: m.src }), progressText(m) ? h('span', { class: 'tiny dim' }, progressText(m)) : null))),
+    h('div', { class: 'pk-body' }, coverEl(m, 'md'), h('div', { class: 'grow' }, h('div', { class: 'pk-t' }, p.title), h('div', { class: 'small muted' }, p.why), h('div', { class: 'row wrap pk-meta' }, h('span', { class: 'chip' }, `⏱ ${p.label}`), tierBadge(m.score, { auto: m.auto, src: m.src }), m.status === 'doing' && canPlace(m) ? placeBtn(m) : progressText(m) ? h('span', { class: 'tiny dim' }, progressText(m)) : null))),
     h('div', { class: 'row wrap' },
       m.status === 'doing' && STEP[m.kind] ? h('button', { class: 'btn primary', onClick: (e) => stepOn(m.id, e.currentTarget, m.kind === 'book' ? p.units : 0) }, m.kind === 'book' ? `+${p.units} p` : STEP_L[m.kind]) : null,
       m.status !== 'doing' ? h('button', { class: 'btn primary', onClick: () => { const b = S(); up(s => M.start(s, m.id)); undoToast(`On the shelf: ${M.shown(m)}`, b); } }, '▶ Start it') : null,
@@ -45,9 +47,9 @@ function pickCard(res) {
 function shelfRow() {
   const shelf = M.nowPlaying(S());
   if (!shelf.length) return h('section', { class: 'rowsec' }, h('div', { class: 'rs-head' }, h('h2', {}, 'On the shelf')), h('div', { class: 'small muted' }, 'Nothing on the go. Tap ▶ Start on anything in your backlog, or ✚ Log when you finish something.'));
-  return row('On the shelf', shelf.map(m => posterCard(m, { sub: progressText(m) || M.statusWord(m.kind, m.status), extra: h('div', { class: 'pc-acts' },
+  return row('On the shelf', shelf.map(m => posterCard(m, { extra: h('div', { class: 'pc-foot' }, placeBtn(m), h('div', { class: 'pc-acts' },
     STEP[m.kind] ? h('button', { class: 'btn sm', 'aria-label': `${STEP_L[m.kind]} on ${M.shown(m)}`, onClick: (e) => stepOn(m.id, e.currentTarget) }, STEP_L[m.kind]) : null,
-    h('button', { class: 'btn sm finish', 'aria-label': `Finished ${M.shown(m)}`, title: 'Finished', onClick: () => finishSheet(m.id) }, '✓')) })), { sub: plural(shelf.length, 'title'), cls: 'shelf' });
+    h('button', { class: 'btn sm finish', 'aria-label': `Finished ${M.shown(m)}`, title: 'Finished', onClick: () => finishSheet(m.id) }, '✓'))) })), { sub: plural(shelf.length, 'title'), cls: 'shelf' });
 }
 export const ringSvg = (frac) => { const r = 19, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, frac || 0));
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 46 46'); svg.setAttribute('aria-hidden', 'true');

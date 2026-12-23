@@ -24,7 +24,7 @@ export function renderLibrary() {
   const years = [...new Set(done.map(M.yearOf).filter(Boolean))].sort().reverse(), genres = M.genresOf(pool);
   const filtersOn = rt.genre || rt.min || rt.year || rt.flag;
   return [
-    h('div', { class: 'lib-head' }, h('h1', {}, 'Library'), sticker(`${all.length.toLocaleString('en')} titles`, 'cyan'), h('span', { class: 'tiny dim' }, `${done.length.toLocaleString('en')} finished · ≈ ${hours.toLocaleString('en')}h`), h('button', { class: 'btn sm right', onClick: () => addSheet({ kind: rt.kind || 'movie' }) }, '＋ Add')),
+    h('div', { class: 'lib-head' }, h('h1', {}, 'Library'), sticker(`${all.length.toLocaleString('en')} titles`, 'cyan'), h('span', { class: 'tiny dim' }, `${done.length.toLocaleString('en')} finished · ≈ ${hours.toLocaleString('en')}h`), h('button', { class: 'btn sm right', onClick: () => addSheet({ kind: rt.kind }) }, '＋ Add')),
     kindChips(rt.kind, (k) => set({ kind: k }), { counts: byKind }),
     h('div', { class: 'seg wrap lib-st', role: 'group', 'aria-label': 'Status' }, ...STATUSES.map(([st, l]) => h('button', { class: rt.status === st ? 'active' : '', 'aria-pressed': String(rt.status === st), onClick: () => set({ status: st }) }, `${l} ${counts[st]}`))),
     h('div', { class: 'row wrap lib-tools' }, h('input', { type: 'search', class: 'lib-search grow', placeholder: 'Search titles, authors, directors…', value: rt.q, 'aria-label': 'Search the library', onInput: (e) => { rt.q = e.target.value; rt.limit = 60; ctx.refocus = '.lib-search'; ctx.render(); } }),

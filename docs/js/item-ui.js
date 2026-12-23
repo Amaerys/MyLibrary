@@ -21,6 +21,23 @@ export function stepOn(id, el = null, n = 0) {
   if (r.finished) return finishSheet(id);
   ctx.cheer(el); undoToast(`${M.shown(m).slice(0, 60)} · ${progressText(S().media[id]) || STEP_L[m.kind]}`, before);
 }
+/** "Where are you now?": the exact page, episode or chapter, one tap from the shelf (for a game: the hours just played). The keyboard is up at once; its Enter saves. */
+export const canPlace = (m) => !!STEPS[m?.kind];
+export function whereSheet(id) {
+  const m = S().media?.[id]; if (!m || !canPlace(m)) return; const game = m.kind === 'game';
+  const inp = h('input', { type: 'number', min: '0', step: game ? '0.5' : '1', inputmode: game ? 'decimal' : 'numeric', enterkeyhint: 'done', class: 'where-in', 'data-nodirty': '1', placeholder: game ? 'hours' : String(m.progress || 0), 'aria-label': game ? 'Hours played' : 'Progress now' });
+  const save = () => { if (inp.value === '') return inp.focus(); close(); placeAt(id, +inp.value); };
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } });
+  const { close } = ctx.sheet([h('h2', {}, M.shown(m)), field(game ? 'Hours you just played' : { book: 'Which page are you on?', manga: 'Last chapter you read', album: 'Last track you heard' }[m.kind] || 'Last episode you watched', h('div', { class: 'row' }, inp, m.total && !game ? h('span', { class: 'muted' }, `of ${m.total}`) : null)),
+    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: save }, 'Save'))]);
+  inp.focus({ preventScroll: true });
+}
+/** Move a title to an exact place (a game: add hours), with Undo; the end of it opens the finish sheet. */
+function placeAt(id, n) {
+  const before = S(), m = before.media[id], r = M.logProgress(before, id, m.kind === 'game' ? { n } : { to: n }); if (r.state === before) return;
+  up(() => r.state); if (r.finished) return finishSheet(id);
+  ctx.cheer(); undoToast(`${M.shown(m).slice(0, 60)} · ${progressText(S().media[id])}`, before);
+}
 /** "🇩🇪 In German": what you watch, read or play in German counts as study time. Not for albums. */
 export function germanToggle(on, onChange) {
   const b = h('button', { type: 'button', class: 'flag de', title: 'Its minutes count as German study', onClick: () => { on = !on; paint(); onChange(on); } });
@@ -70,8 +87,10 @@ export function openItem(id) {
     const steps = m.status === 'doing' && STEPS[m.kind] ? h('div', { class: 'card it-prog' }, h('div', { class: 'title' }, m.kind === 'game' ? 'Log a session' : 'Move it on'),
       h('div', { class: 'row wrap' }, m.kind !== 'game' ? h('button', { class: 'btn sm ghost', 'aria-label': 'One back', disabled: !(m.progress > 0), onClick: () => { up(s => M.stepBack(s, id)); paint(); } }, '−') : null,
         ...STEPS[m.kind].map(([n, l]) => h('button', { class: 'btn sm', onClick: (e) => { const r = M.logProgress(S(), id, { n }); up(() => r.state); if (r.finished) { close(); finishSheet(id); } else { ctx.cheer(e.currentTarget); paint(); } } }, l)),
-        h('span', { class: 'grow' }), (() => { const inp = h('input', { type: 'number', min: '0', step: m.kind === 'game' ? '0.5' : '1', class: 'num', placeholder: m.kind === 'game' ? 'h' : 'to', 'aria-label': m.kind === 'game' ? 'Hours played' : 'Progress now' });
-          return h('span', { class: 'row' }, inp, h('button', { class: 'btn sm', onClick: () => { if (inp.value === '') return; const r = m.kind === 'game' ? M.logProgress(S(), id, { n: +inp.value }) : M.logProgress(S(), id, { to: +inp.value }); up(() => r.state); if (r.finished) { close(); finishSheet(id); } else paint(); } }, 'Log')); })())) : null;
+        h('span', { class: 'grow' }), (() => { const inp = h('input', { type: 'number', min: '0', step: m.kind === 'game' ? '0.5' : '1', class: 'num', placeholder: m.kind === 'game' ? 'h' : 'to', 'aria-label': m.kind === 'game' ? 'Hours played' : 'Progress now', inputmode: m.kind === 'game' ? 'decimal' : 'numeric', enterkeyhint: 'done', 'data-nodirty': '1' });
+          const log = () => { if (inp.value === '') return; const n = +inp.value; if (m.kind !== 'game' && m.total && n >= m.total) close(); placeAt(id, n); paint(); };
+          inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); log(); } });
+          return h('span', { class: 'row' }, inp, h('button', { class: 'btn sm', onClick: log }, 'Log')); })())) : null;
     const plays = M.finishesOf(m).filter(f => f.d || f.score);
     body.replaceChildren(titleBlock(m), h('div', { class: 'row wrap it-acts' }, ...acts), steps,
       m.kind === 'album' ? null : h('div', { class: 'row wrap it-de' }, germanToggle(M.isGerman(m), (on) => { up(s => M.setGerman(s, id, on)); m = S().media[id]; }), h('span', { class: 'tiny dim grow' }, 'Its minutes count toward your German')),
@@ -130,11 +149,13 @@ export function finishSheet(id) {
     } }, 'Save'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
 }
 
+const ADD_KIND = 'sudachi.addkind';   // the kind you added last, on this device: the next one is usually the same
+const lastKind = () => { try { const k = localStorage.getItem(ADD_KIND); return M.KINDS.some(x => x.id === k) ? k : ''; } catch { return ''; } };
 /** Add a title: kind, title (with a catalogue look-up), where it goes. prefill: {kind, status, title} */
 export function addSheet(prefill = {}) {
-  let kind = prefill.kind || 'movie', status = prefill.status || 'planned', score = 0, chosen = null, timer = null;
+  let kind = prefill.kind || lastKind() || 'movie', status = prefill.status || 'planned', score = 0, chosen = null, timer = null;
   const base = prefill.ids || null;   // what a shared link already said (Steam app id, IMDb id, MAL id…): kept unless you pick a look-up result
-  const title = h('input', { type: 'text', placeholder: 'Title', value: prefill.title || '', 'aria-label': 'Title', autocomplete: 'off' });
+  const title = h('input', { type: 'text', placeholder: 'Title', value: prefill.title || '', 'aria-label': 'Title', autocomplete: 'off', enterkeyhint: 'done' });
   const creator = h('input', { type: 'text', placeholder: 'Author / director / studio / artist (optional)', 'aria-label': 'Creator' });
   const total = h('input', { type: 'number', min: '0', placeholder: 'Episodes / pages / chapters / tracks', 'aria-label': 'Total', class: 'num' });
   const results = h('div', { class: 'lookup' }), tierBox = h('div', {});
@@ -155,17 +176,19 @@ export function addSheet(prefill = {}) {
     const f = { ...from, kind, title: t, creator: creator.value.trim() || from.creator || '', total: +total.value || from.total || 0, status, score, src: from.src && from.src !== 'wikidata' ? from.src : 'manual', extId: from.src && from.src !== 'wikidata' ? from.extId : '', triage: status === 'planned' ? 'want' : '', lang: german === null ? '' : german ? 'de' : 'other' };
     if (chosen?.orig && chosen.title !== chosen.orig) { f.orig = chosen.orig; f.en = chosen.title; f.title = chosen.orig; }
     const dup = M.findMedia(S(), f); if (dup) { close(); toast(`Already in your library: ${M.shown(dup)}`); ctx.openItem(dup.id); return; }
+    try { localStorage.setItem(ADD_KIND, kind); } catch {}
     const before = S(); up(s => M.addMedia(s, f)); close(); undoToast(`Added ${t}`, before);
   };
   if (prefill.creator) creator.value = prefill.creator;
-  const { close } = ctx.sheet([h('h2', {}, 'Add a title'), prefill.from ? h('div', { class: 'tiny dim' }, `Shared from ${prefill.from}: nothing is saved until you tap Add.`) : null,
-    field('Kind', pick(M.KINDS.map(k => [k.id, `${k.emoji} ${k.name}`, k.color]), kind, (v) => { kind = v; look(); paintDe(); })),
+  const { close, box } = ctx.sheet([h('h2', {}, 'Add a title'), prefill.from ? h('div', { class: 'tiny dim' }, `Shared from ${prefill.from}: nothing is saved until you tap Add.`) : null,
+    field('Kind', pick(M.KINDS.map(k => [k.id, `${k.emoji} ${k.name}`, k.color]), kind, (v) => { kind = v; look(); paintDe(); }, 'one-line')),
     field('Title', title, results), deBox,
     field('Where it goes', pick([['planned', 'Backlog'], ['doing', 'On the shelf'], ['done', 'Finished']], status, (v) => { status = v; paintTier(); })),
     tierBox, h('details', { class: 'adv' }, h('summary', { class: 'small' }, 'More details'), field('', creator), field('', total)),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: save }, 'Add'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
   title.addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
-  paintTier(); paintDe(); if (prefill.title) look();
+  paintTier(); paintDe(); if (prefill.title) look(); else title.focus({ preventScroll: true });   // straight to typing: the only thing it needs
+  box.querySelector('.one-line .active')?.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
 
 /** Edit a title's details. */

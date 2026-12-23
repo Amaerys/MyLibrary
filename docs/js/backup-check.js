@@ -14,6 +14,9 @@ const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
  * ok is false (and state null) only when nothing usable is in it; otherwise bad records are dropped and listed.
  */
 export function checkBackup(json) {
+  if (isObj(json) && json.kind === 'family-backup') {   // one file with every app in it (Citrus › Settings › Backup): only MyLibrary's part is looked at
+    json = json.apps?.sudachi?.data; if (!isObj(json)) return { ok: false, error: 'There is nothing from MyLibrary in this backup.', state: null, dropped: [], summary: null };
+  }
   if (!isObj(json)) return { ok: false, error: 'This is not a MyLibrary backup (no data in it).', state: null, dropped: [], summary: null };
   if (json.app && json.app !== 'sudachi') return { ok: false, error: `This is a backup of ${String(json.app).slice(0, 20)}, not MyLibrary. To bring the Library over from Citrus, use Settings › Backup and data › Bring the Library over.`, state: null, dropped: [], summary: null };
   if (!isObj(json.media)) return { ok: false, error: 'This is not a MyLibrary backup: it has no library in it.', state: null, dropped: [], summary: null };

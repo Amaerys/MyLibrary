@@ -1315,3 +1315,16 @@ nav.tabs button.active::after { content: ""; position: absolute; bottom: 4px; le
 @media (max-width: 599px) { .lib-head .btn.right { display: none; } nav.tabs button { font-size: 12px; } .sh-foot .btn { white-space: normal; } }   /* the + in the top bar adds from everywhere */
 .rv-stats small, .ui-opt small, .cv-opt small, .lk small, .src small { font-size: 12px; }
 :root[data-ui="zine"] .stk.t-pink { background: #ff5fa2; } :root[data-ui="zine"] .stk.t-cyan { background: #35d3f5; }
+/* 1.11.0: the exact place in one tap; typing sheets that stay above the keyboard (index.html: interactive-widget) */
+.pc-foot { display: flex; flex-direction: column; gap: 6px; }
+.pc-at { position: relative; font: inherit; font-size: 12.5px; line-height: 20px; color: var(--muted); text-align: left; min-width: 0; } .pc-at::before { content: ''; position: absolute; inset: -19px -4px -5px; }   /* a 44 px target without pushing the buttons under it down */
+.pc-at span { border-bottom: 1.5px dotted color-mix(in srgb, currentColor 60%, transparent); padding-bottom: 1px; } .pc-at:hover { color: var(--text); }
+.sheet input.where-in { flex: 1; min-width: 0; font-size: 26px; font-weight: 800; min-height: 58px; }
+.seg.wrap.one-line { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .seg.one-line button { flex: none; white-space: nowrap; }
+.sheet { max-height: 88dvh; }
+@media (max-width: 599px) { .rowsec.shelf .rs-scroll { grid-auto-columns: 110px; } .shelf .pc-acts .finish { flex: 0 0 44px; } .shelf .pc-t { -webkit-line-clamp: 1; } }   /* the +1 buttons sit above the tabs on a phone, no scrolling for the thing done most */
+@media (pointer: coarse) and (max-width: 599px) and (max-height: 540px) { nav.tabs { display: none; } }   /* the keyboard is up: its room is for what you type */
+
+/* a small "Reconnect" beside the sync dot instead of a banner over every screen */
+#btnReconnect { min-height: 44px; padding: 0 10px; font-size: 13px; color: var(--muted); } #btnReconnect[hidden] { display: none; }
+@media (max-width: 520px) { #btnReconnect { display: none; } #btnRefresh.tap { position: relative; } #btnRefresh.tap::after { content: ''; position: absolute; top: 7px; right: 7px; width: 9px; height: 9px; border-radius: 50%; background: #ff9d2e; } }   /* no room on a phone: the round arrow does the same and wears a dot */

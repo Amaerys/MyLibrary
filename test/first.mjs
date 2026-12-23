@@ -38,7 +38,7 @@ for (const layout of ['one file', 'parts']) {
   s = await state(p); check(Object.values(s.media).filter(m => m.status === 'doing').length === (layout === 'parts' ? 2 : 1) && Object.keys(s.media).length === want, 'tidied in one go');
   await p.click('.toast button:has-text("Undo")'); await sleep(500); s = await state(p); check(Object.values(s.media).filter(m => m.status === 'doing').length === want, 'Undo brings the shelf back');
   await p.click('.card.back .btn'); await p.click('.tidy-r:has-text("in German")'); await p.click('.tidy-foot .btn'); await sleep(500);
-  const card = p.locator('.decard, .card.pick').filter({ hasText: 'in German' }).first(); await card.locator('button:has-text(" p")').first().click(); await sleep(500);
+  const card = p.locator('.decard, .card.pick').filter({ hasText: 'in German' }).first(); await card.locator('button.btn:has-text(" p")').first().click(); await sleep(500);
   s = await state(p); check(s.media.x0.progress > 0 && s.media.x0.log.length === 1, `one tap logs the German book (${s.media.x0.progress} pages)`);
   await p.evaluate(() => window.__sudachi.publish()); const st = g.readJsonAt(PATH, 'status.json');
   check(st.metrics[0].key === 'german-minutes' && st.metrics[0].value === s.media.x0.log[0].m && Array.isArray(st.dates), `Citrus gets ${st.metrics[0].value} German minutes`);

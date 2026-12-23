@@ -1,22 +1,67 @@
-# Sudachi — notes for Claude
+# MyLibrary (was Sudachi): repair guide
 
-- Owner's app: the media logger — books, comics & manga, games, anime, films, series, music albums. Split from Citrus Maxima (Amaerys/citrus-maxima) on 16/11/2026, the last of the split (after Mandarin, Clementine, Calamansi, Bergamot). Plain English in the UI, dates dd/mm/yyyy, the week starts on Sunday.
-- Product decisions live in the Citrus Maxima project: `claude/sudachi-plan.md` (look, logging, backlog, tiers, reviews) and `claude/sudachi-handoff.md`.
-- One data owner per kind: all media (titles, status, tiers, progress, log, plays, quotes, backlog, yearly media goals) → Sudachi. Shifts → Mandarin (`hub/mandarin/shifts.json`, read by `roster.js`, kinds of day by `day.js`). Aims → Citrus Plan (`hub/citrus/plan.json › goals.aims`; a media goal can link to one). Never write into another app's Drive folder.
-- Drive (claude/drive-layout.md, 17/11/2026): folders are found by tag (`appProperties.citrusApp`), never by path — `google.js findTagged / folderOf`. Own folder: tag `sudachi` (fallback: create `My Apps/hub/sudachi` and tag it); writes `{state,status}.json` and `backups/` there. Reads `mandarin` (shifts.json) and `citrus` (plan.json, once state.json for the migration) by tag. Never rename or move a folder (Citrus does). status.json carries `drive: { byTag: true }`.
-- Cloud model (claude/cloud-model.md, 18/11/2026) — Sudachi is the family's reference. Device: IndexedDB with two alternating slots (devstore.js), localStorage only as a quick copy for small libraries; tabs tell each other about saves (BroadcastChannel). Drive: state.json core + media-00…15.json parts (cloudparts.js); each file has appProperties.rev and .h; one listing says what moved; only changed parts go up or come down; a pre-split single state.json is still read. Sturdiness: every request has a deadline, failed syncs retry at 30 s / 2 / 5 / 15 min, one tab syncs at a time (Web Lock), a mass delete from another device asks first (with a Drive copy), Settings › Your data says it all in plain words. test/cloud.mjs is the saboteur suite — keep it green.
-- status.json carries titles and counts only — never notes, reviews or quotes. Tests check this.
-- The rating scale is the owner's own S–F tiers (`tiers.js`). Scores are 0–10 in half steps. Imported ratings are kept raw (`srcRating`, `srcScale`) and converted by percentile within the owner's ratings on that site (`auto: true`); a score the owner sets is never overwritten.
-- 1.10.0 (23/12/2026): notes and kept quotes go to `journal.json` (hub/sudachi) for the journal in Citrus, which only reads them; status.json never holds a note. `?do=open&id=` opens a title.
-- 1.9.0 (23/12/2026), the app suite review. The app is MyLibrary (repo Amaerys/MyLibrary, mylibrary.citrusgrove.dev); `sudachi` stays in ids, keys, tags and folder names.
-  - German is study time: a record's `lang` is 'de' (his mark), 'other' (his no) or '' (then a title that says "in German" counts by itself); albums never count; a German page or chapter counts double time. status.json: metric `german-minutes` = today's minutes (like Yuzu's `minutes`), `extra.german` = {today, week, days: last 14}. german.js holds the free-day card and the fixed list of ideas.
-  - Book club: a book's `clubOn` date → pages per day (picks.js dayWeight: shift day 0.5, day off 1.5) and status.json `dates` (kind 'plan').
-  - After 17:00 picks.js `evening` fits the pick to what is left before bed when tomorrow has a shift.
-  - Three or more untouched shelf titles are one "Tidy up" list (tidyShelf), never one question per title. Every one-tap log goes through item-ui.js `stepOn` (Undo).
-- Steam and MyAnimeList go through the owner's Apps Script relay (`relay.js`, script text in `RELAY_SCRIPT`); the Steam key lives only in the script's properties.
-- Every delete and bulk change has Undo (`ctx.undoTo(before)` = replaceState with `exact`).
-- Owner's facts the logic depends on: GP in Riyadh (Asia/Riyadh), 12-hour shifts 08:00–20:00 / 20:00–08:00, sleeps after nights.
-- Before every deploy: `bash test/all.sh` must pass, then `sh scripts-bump.sh` (service worker module list and cache name).
-- Never commit real titles from the owner's lists, names or notes: tests use made-up data (`test/fixture.mjs`); `test/data/` is git-ignored.
-- Browser tests pin the clock (`page.clock.install`) and run in Asia/Riyadh.
-- Add seminal upgrades to the App Building Master Log (skill: app-master-log).
+## 1. What it is
+The owner's media logger: books, comics and manga, games, anime, films, series, albums. It answers "what tonight?" around the owner's shifts, keeps a shelf with one-tap progress, a backlog, the owner's own S to F tiers and a year in review. Live at https://mylibrary.citrusgrove.dev/ (repo Amaerys/MyLibrary). Split from Citrus Maxima on 16/11/2026, the last of the split. The old id `sudachi` stays in storage keys, the Drive tag, `app` fields and `?from=` links, because the owner's data is found by it. In these notes and in the code Mandarin = Opus, Clementine = Sudachi (people), Calamansi = Broom, Bergamot = the old journal. Beware: the app called Sudachi today is the people app, not this one.
+
+## 2. Map of the code
+Plain ES modules in `docs/`, no build step, no dependencies.
+- `docs/index.html`: the shell, look applied before first paint, viewport (`interactive-widget` keeps sheets above the keyboard). `docs/css/app.css`: everything visual; newest rules at the end.
+- `docs/js/app.js`: start, tabs, sheets, search, sync loop, backups, Settings, deep links (`?do=`), `VERSION`.
+- `media.js`: records and every rule about them (add, `logProgress`, finish, tidy, German, book club, imports). Pure. `tiers.js`: the S to F scale. `picks.js`: what fits today or tonight. `day.js`, `roster.js`: shifts from Opus. `german.js`: German card and fixed ideas.
+- `today-ui.js` (Today, the + menu), `item-ui.js` (title sheet, `stepOn`, `whereSheet`, finish, add, edit), `library-ui.js`, `backlog-ui.js`, `review-ui.js` with `review.js`, `import-ui.js`, `board.js` (the column on screens of 1600 px and up), `ui.js`, `bits.js`.
+- `store.js` (state, clean-up, merge), `devstore.js` (IndexedDB, two slots), `cloudparts.js` (the split on Drive), `google.js` (sign-in and Drive), `hub.js` (what Citrus reads), `migrate.js` (once, from Citrus).
+- `catalog.js`, `covers.js` (look-ups), `relay.js` (Steam and MyAnimeList through the owner's Apps Script; script text in `RELAY_SCRIPT`), `share.js` (links shared to the app).
+- `docs/sw.js`: offline copy. `test/`: made-up data in `fixture.mjs`, a pretend Google in `fake-google.mjs`.
+
+## 3. Run, test, release
+- Look at it: `cd docs && python3 -m http.server 8080`, open http://localhost:8080/.
+- Test: `bash test/all.sh`. It must pass before every release. Browser tests need Playwright (path at the top of `test/helpers.mjs`), pin the clock (`page.clock.install`) and run in Asia/Riyadh. `test/taps.mjs` guards the short paths, `test/cloud.mjs` breaks sync on purpose: keep it green.
+- Release: raise `VERSION` in `docs/js/app.js` and `version` in `package.json`, run `sh scripts-bump.sh` (writes the module list and cache name into `docs/sw.js`; without it devices keep old files), commit, push to main. Cloudflare Workers Builds deploys every push to main (Worker `mylibrary`, `wrangler.jsonc`).
+- Check: on GitHub open the latest commit and look for the "Workers Builds" check; then Settings in the app shows the version.
+- Go back: Cloudflare > the Worker > Deployments > Rollback, or `git revert` and push.
+- Seminal upgrades also go in the App Building Master Log (skill: app-master-log). Product decisions live in the Citrus Maxima project: `claude/sudachi-plan.md`, `claude/sudachi-handoff.md`.
+
+## 4. Data
+- Device: localStorage `sudachi.state.v1` (small libraries; `sudachi.state.inIdb` set means it lives only in IndexedDB), `sudachi.state.v1.bak`, `sudachi.state.corrupt.<time>`, `sudachi.preRestore`. IndexedDB `sudachi`, two slots written in turn. Others: `sudachi.dirty` (not on Drive yet), `sudachi.shifts`, `sudachi.hub`, `sudachi.ui`, `sudachi.libview`, `sudachi.addkind`, `sudachi.google*` and `sudachi.drive.*`.
+- Drive: the folder tagged `appProperties.citrusApp = sudachi`: `state.json` (settings, goals, deletions, edit times) and `media-00.json` to `media-15.json` (titles). Every file carries a revision (`rev`) and a fingerprint (`h`); only changed parts travel. A single old `state.json` is still read. `backups/` keeps the newest 14 days, and a copy before risky steps.
+- A title: `{id, kind, title, orig, en, status: planned|doing|done|paused|dropped, score 0 to 10 in halves, auto, srcRating, srcScale, flags, progress, total, log: [{d, n, m}], plays, quotes, review, reviewOn, lang, clubOn, triage, startedAt, finishedAt, src, extId, at}`. `at` is the edit time that decides merges.
+- One owner per kind of data: all media here. Read, never written: Opus `shifts.json`, Citrus `plan.json` (`goals.aims`; a media goal can link to one) and once Citrus `state.json`.
+- Citrus reads `status.json` (contract 2: summary, next, metrics, dates, actions, `drive.byTag`, `extra`) and `journal.json` (notes and kept quotes). `german-minutes` is today's minutes, `extra.german` = {today, week, days: last 14}; Citrus counts it as study. `?do=open&id=` opens a title.
+
+## 5. Never change
+- The id `sudachi` anywhere, the storage keys, the folder tag, `PARTS` = 16 and its hash, the contract field names, the Google client id in `store.js`, and the return address (`https://mylibrary.citrusgrove.dev/`, listed at Google as an origin and as a redirect address).
+- Folders are found by tag, never by path. Never rename or move a folder (Citrus does), never write into another app's folder.
+- `status.json` holds titles and counts only, never notes, reviews or quotes. Tests check it.
+- A score the owner sets is never overwritten. Imported ratings stay raw (`srcRating`, `srcScale`) and are converted by percentile (`auto: true`).
+- Every delete, bulk change and one-tap log has Undo (`ctx.undoTo(before)`, which holds on every device).
+- The repo is public: no real titles from the owner's lists, names or notes. `test/data/` is git-ignored. The Steam key lives only in the Apps Script's properties.
+- UI: plain English, dd/mm/yyyy, the week starts on Sunday. No daily limits, nothing that nags. The owner works 12-hour shifts, days and nights.
+
+## 6. Known traps
+- `makeRecord` in `media.js` rebuilds a title from known fields: a new field not added there is silently lost.
+- Google may report its window closed before the token arrives. A late token must be kept (`onLateToken`); dropping it was the sign-in loop of 18/11/2026. Installed apps go to Google and back instead (`redirectMode`).
+- An edit made just before closing must outlive the page: that is `sudachi.dirty`, cleared only after a save lands.
+- Cloudflare redirects /index.html to /. The service worker, manifest and shortcuts use `./` only: a cached redirect breaks opening offline (`test/cloudflare.mjs`).
+- On a weak signal each file used to wait 2.5 s in turn, one import level after another, about 10 s to start. `weakUntil` in `docs/sw.js` makes the first wait the only one.
+- Three or more untouched shelf titles are one "Tidy up", never one question per title (`SWEEP`). One step back must take the minutes out of the week too (`stepBack`).
+- After 17:00 `picks.js evening` fits the pick to what is left before bed when tomorrow has a shift. Book club pages per day use `dayWeight` (shift day half, day off one and a half). A German page or chapter counts double time; albums never count as German; `lang: 'other'` is the owner's "no" and beats the title.
+- A sheet opened by a tap does not focus a field on touch screens. Sheets that exist to type call `focus()` themselves, inside the tap, or the phone keeps its keyboard down.
+- A closing sheet swallows taps for 280 ms (double-tap guard): tests must wait.
+- A mass delete coming from another device (25 titles or a fifth) leaves a copy on Drive and asks at once: bring them back, or keep them removed.
+- Shared with the family, the same in every app (change it everywhere or nowhere): `docs/js/quiet.js` and the one-line script at the top of `index.html` that hands Google's answer to it. Without that line MyLibrary would start a second time inside the hidden frame. `test/quiet.mjs`.
+- The one backup in Citrus: `checkBackup` takes MyLibrary's part out of a file of `kind: 'family-backup'`, and `?do=restore&file=<Drive id>` opens the usual preview with it. Citrus's `test/family.mjs` runs that against this repo. A collection added to `RECORD_MAPS` in `store.js` must also be in `MAPS` in `backup-check.js`, or a restore loses it.
+- `status.json` › `extra.months` (`buildMonths` in `hub.js`): plain counts per month for the year page in Citrus. No names, no notes.
+
+## 7. If X breaks, look at Y
+- Won't sync: Settings > Your data says why; then `refreshAllInner` in `app.js`, `loadRemoteState` in `google.js`. It retries after 30 s, 2, 5, 15 min; one tab syncs at a time (lock `sudachi-drive`).
+- Asks for Google again: since this release `quiet.js` fetches the next hour's key in a hidden frame, so a tap is only needed when that fails (the browser blocks Google's cookies in frames, or Google wants its yes again). tokens last an hour and renew on the next tap (`renewOnTap`); in an installed app a Reconnect tap goes to Google and back. While the shared Google project is in Testing mode, Google itself may end a sign-in after 7 days: not a bug here.
+- Shows an old version: was `scripts-bump.sh` run, did the Workers build pass? Then close and reopen the app.
+- White screen: a broken screen shows a card with the error; a fully white page is a module that failed to load (`node tools/check-imports.mjs`).
+- Lost titles: Settings > Daily backups (Drive), Undo restore, `sudachi.state.v1.bak`, `sudachi.state.corrupt.*`, files renamed `*.damaged-*` in the Drive folder.
+- Nothing in Citrus: `publish()` in `app.js`, `hub.js`; is the folder tagged? Settings > Check Drive.
+- No shifts: Opus must have written `shifts.json`; `roster.js`, `sudachi.shifts`.
+
+## Changes
+- 1.11.0 (23/12/2026): tap "p. 120 / 340" to type where you are; Add a title opens ready to type and remembers the kind; the shelf's buttons fit above the tabs on a phone; Enter saves; sheets stay above the keyboard; faster start on a weak signal.
+- 1.10.0 (23/12/2026): notes and quotes go to `journal.json` for the journal in Citrus.
+- 1.9.0 (23/12/2026): real first screen, one tidy-up, evening picks, German as study time, book club dates.
