@@ -8,13 +8,13 @@ import { cleanScore, convertAll } from './tiers.js';
 
 const rec = (o) => Object.values(o || {});
 export const KINDS = [
-  { id: 'anime', name: 'Anime', one: 'anime', emoji: '🍥', color: '#ff4fa3', unit: 'ep', units: 'eps', per: 24 },
-  { id: 'show', name: 'Series', one: 'series', emoji: '📺', color: '#7c6cff', unit: 'ep', units: 'eps', per: 45 },
-  { id: 'movie', name: 'Films', one: 'film', emoji: '🎬', color: '#ffb000', unit: '', units: '', per: 115 },
-  { id: 'manga', name: 'Comics & manga', one: 'comic', emoji: '🗯', color: '#c47bff', unit: 'ch', units: 'ch', per: 8 },
-  { id: 'book', name: 'Books', one: 'book', emoji: '📚', color: '#b8f03c', unit: 'p', units: 'pages', per: 1.5 },
-  { id: 'game', name: 'Games', one: 'game', emoji: '🎮', color: '#21d4fd', unit: 'h', units: 'h', per: 60 },
-  { id: 'album', name: 'Albums', one: 'album', emoji: '💿', color: '#ff7a1a', unit: 'track', units: 'tracks', per: 4 },
+  { id: 'anime', name: 'Anime', one: 'anime', art: '⟦anime⟧', color: '#ff4fa3', unit: 'ep', units: 'eps', per: 24 },
+  { id: 'show', name: 'Series', one: 'series', art: '⟦show⟧', color: '#7c6cff', unit: 'ep', units: 'eps', per: 45 },
+  { id: 'movie', name: 'Films', one: 'film', art: '⟦movie⟧', color: '#ffb000', unit: '', units: '', per: 115 },
+  { id: 'manga', name: 'Comics & manga', one: 'comic', art: '⟦manga⟧', color: '#c47bff', unit: 'ch', units: 'ch', per: 8 },
+  { id: 'book', name: 'Books', one: 'book', art: '⟦book⟧', color: '#b8f03c', unit: 'p', units: 'pages', per: 1.5 },
+  { id: 'game', name: 'Games', one: 'game', art: '⟦game⟧', color: '#21d4fd', unit: 'h', units: 'h', per: 60 },
+  { id: 'album', name: 'Albums', one: 'album', art: '⟦album⟧', color: '#ff7a1a', unit: 'track', units: 'tracks', per: 4 },
 ];
 const READ = (k) => k === 'book' || k === 'manga';
 export const kindOf = (id) => KINDS.find(k => k.id === id) || KINDS[0];
@@ -219,7 +219,7 @@ export function parseDump(text, fallback = 'movie') {
     let line = raw.replace(/^\s*(?:[-*•·]|\d+[.)])\s*/, '').trim(); if (!line) continue;
     let kind = '', creator = '', year = 0, m;
     if ((m = /^(\S+?)\s*[:：]\s*(.+)$/.exec(line)) && kindWord(m[1])) { kind = kindWord(m[1]); line = m[2]; }
-    else if ((m = /^(\p{Extended_Pictographic}️?)\s*(.+)$/u.exec(line)) && kindWord(m[1])) { kind = kindWord(m[1]); line = m[2]; }
+    else if ((m = /^(\p{Extended_Pictographic}?)\s*(.+)$/u.exec(line)) && kindWord(m[1])) { kind = kindWord(m[1]); line = m[2]; }
     if ((m = /^(.+?)\s*[([]\s*([^)\]]+?)\s*[)\]]\s*$/.exec(line)) && kindWord(m[2])) { kind ||= kindWord(m[2]); line = m[1]; }
     if ((m = /^(.+?)\s+[-–—]\s+(\S+)\s*$/.exec(line)) && kindWord(m[2])) { kind ||= kindWord(m[2]); line = m[1]; }
     if ((m = /^(.+?)\s*\((\d{4})\)\s*$/.exec(line))) { year = +m[2]; line = m[1]; }
@@ -526,10 +526,16 @@ export function feedbackOf(s, kinds, now = new Date()) {
   const t = tasteOf(s, kinds); if (t.makers.length) out.push(`Names you keep coming back to and loving: ${t.makers.slice(0, 3).map(([n]) => n).join(', ')}.`);
   return out;
 }
+/** How long the whole thing takes, in minutes (unknown: last). */
+export const wholeOf = (m) => m.kind === 'game' ? (m.length ? m.length * 60 : 1e9) : m.kind === 'movie' ? m.runtime || 1e8 : m.kind === 'album' ? m.runtime || 1e8 : m.total ? m.total * perUnit(m) : 1e9;
+const shareOf = (m) => m.status === 'doing' || m.status === 'paused' ? (m.total ? (m.progress || 0) / m.total : 0.001) : 0;
+let mixSeed = Math.floor(Math.random() * 1e6);
+export const remix = () => { mixSeed = Math.floor(Math.random() * 1e6); };
+const mixOf = (m) => { let x = mixSeed; for (const c of m.id) x = Math.imul(x ^ c.charCodeAt(0), 16777619); x ^= x >>> 13; return (Math.imul(x, 1274126177) >>> 0); };
 /** Shelf filter: free text, kinds, status, genre, tier floor, finish year, flags, sort. */
 export function filterShelf(list, { q = '', genre = '', min = 0, year = '', sort = 'recent', status = '', flag = '' } = {}) {
   const nq = norm(q), words = nq.split(' '); let out = list.filter(m => (!nq || words.every(w => norm(`${m.title} ${m.orig} ${m.en} ${m.creator} ${(m.genres || []).join(' ')} ${m.year || ''}`).includes(w))) && (!genre || (m.genres || []).includes(genre)) && (!min || m.score >= min) && (!year || yearOf(m) === String(year)) && (!status || m.status === status) && (!flag || (flag === 'german' && isGerman(m)) || m.flags?.[flag] === true || (flag === 'recommend' && m.flags?.recommend === 'yes')));
-  const by = { recent: (a, b) => (b.finishedAt || lastActivity(b)).localeCompare(a.finishedAt || lastActivity(a)) || (b.createdAt || 0) - (a.createdAt || 0) || shown(a).localeCompare(shown(b)), score: (a, b) => b.score - a.score || (b.finishedAt || '').localeCompare(a.finishedAt || ''), title: (a, b) => shown(a).localeCompare(shown(b)), year: (a, b) => b.year - a.year, added: (a, b) => (b.createdAt || 0) - (a.createdAt || 0), time: (a, b) => minutesOf(b) - minutesOf(a) }[sort];
+  const by = { recent: (a, b) => (b.finishedAt || lastActivity(b)).localeCompare(a.finishedAt || lastActivity(a)) || (b.createdAt || 0) - (a.createdAt || 0) || shown(a).localeCompare(shown(b)), score: (a, b) => b.score - a.score || (b.finishedAt || '').localeCompare(a.finishedAt || ''), title: (a, b) => shown(a).localeCompare(shown(b)), year: (a, b) => b.year - a.year, added: (a, b) => (b.createdAt || 0) - (a.createdAt || 0), time: (a, b) => minutesOf(b) - minutesOf(a), short: (a, b) => wholeOf(a) - wholeOf(b), done: (a, b) => shareOf(b) - shareOf(a), pub: (a, b) => (b.pub || 0) - (a.pub || 0), random: (a, b) => mixOf(a) - mixOf(b) }[sort];   // 'mine' (a list's own order): as it came
   return by ? out.slice().sort(by) : out;
 }
 export const genresOf = (list) => countOf(list.flatMap(m => m.genres || [])).slice(0, 30);

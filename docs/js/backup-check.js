@@ -3,8 +3,8 @@
 // The rules mirror store.js sanitize() and go one level deeper, so whatever survives here also survives a reload.
 
 // collections that are maps id → record
-const MAPS = ['media', 'deleted', 'stamps'];
-const NAME = { media: 'title' };
+const MAPS = ['media', 'lists', 'views', 'taken', 'deleted', 'stamps'];
+const NAME = { media: 'title', lists: 'title', views: 'title', taken: 'title' };
 const OWN = new Set([...MAPS, 'app', 'version', 'updatedAt', 'settings', 'meta', 'migrated', 'outbox', 'google']);
 const SCALAR_MAPS = new Set(['deleted', 'stamps']);
 const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -35,7 +35,7 @@ export function checkBackup(json) {
   for (const k of ['settings', 'meta', 'google']) if (k in s && !isObj(s[k])) { delete s[k]; dropped.push(`${k} (unreadable)`); }
   const n = (k) => isObj(s[k]) ? Object.keys(s[k]).length : 0;
   const vals = isObj(s.media) ? Object.values(s.media) : [], k = (f) => vals.filter(f).length;
-  const counts = { titles: vals.length, finished: k(m => m.status === 'done'), 'on the shelf': k(m => m.status === 'doing'), 'in the backlog': k(m => m.status === 'planned') };
+  const counts = { titles: vals.length, finished: k(m => m.status === 'done'), 'on the shelf': k(m => m.status === 'doing'), 'in the backlog': k(m => m.status === 'planned'), lists: n('lists') };
   return { ok: true, error: '', state: s, dropped, summary: { savedAt: +s.updatedAt || 0, counts } };
 }
 

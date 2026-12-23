@@ -32,7 +32,7 @@ export function playStory(r) {
       h('div', { class: `st-big ${String(sl.big).length > 18 ? 'long' : ''}` }, sl.big), sl.sub ? h('div', { class: 'st-sub' }, sl.sub) : null,
       sl.items?.length ? h('div', { class: 'st-items' }, ...sl.items.map((t, j) => h('span', { class: 'st-item', style: { '--d': `${j * 80}ms` } }, t))) : null,
       sl.bars ? h('div', { class: 'st-months' }, ...sl.bars.map((n, j) => h('span', { title: `${MONTHS[j]}: ${n}`, style: { '--v': String(n / Math.max(1, ...sl.bars)) } }, h('i'), h('small', {}, MONTHS[j][0])))) : null,
-      sl.poster ? h('button', { class: 'btn primary', onClick: (e) => { e.stopPropagation(); savePoster(r); } }, '⬇ Save the poster') : null));
+      sl.poster ? h('button', { class: 'btn primary', onClick: (e) => { e.stopPropagation(); savePoster(r); } }, '⟦save⟧ Save the poster') : null));
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches && i < slides.length - 1) timer = setTimeout(() => go(i + 1), 6500);
   };
   const wrap = h('div', { class: 'story', role: 'dialog', 'aria-modal': 'true', 'aria-label': `${r.label} in review`, onClick: (e) => { if (e.target.closest('.st-x, .btn')) return; const x = e.clientX / innerWidth; if (x < 0.3) go(i - 1); else if (i === slides.length - 1) close(); else go(i + 1); } },
@@ -74,9 +74,9 @@ function scaleCard() {
   const s = S(), mine = Object.values(s.media || {}).filter(m => m.score > 0), sp = spread(mine), sites = convertAll(s).sites, auto = mine.filter(m => m.auto).length;
   return h('details', { class: 'card scale' }, h('summary', {}, h('b', {}, 'Your scale'), h('small', { class: 'dim' }, ` · ${mine.length.toLocaleString('en')} rated, ${auto.toLocaleString('en')} converted`)),
     h('div', { class: 'sc-rows' }, ...TIERS.map(t => h('div', { class: 'sc-row' }, h('span', { class: 'tier big', style: { '--c': t.color } }, t.id), h('span', { class: 'grow small' }, t.means), h('span', { class: 'tiny dim' }, t.score === 4.5 ? '4–5' : t.score === 2 ? '1–3' : String(t.score)), h('b', { class: 'small' }, String(sp[t.id]))))),
-    h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, 'Extras: ♥ comfort, ↻ again-able, and 👍/👎 would recommend (separate from how much you enjoyed it).'),
+    h('div', { class: 'tiny dim', style: { marginTop: '8px' } }, 'Extras: ⟦heart⟧ comfort, ⟦again⟧ again-able, and ⟦yes⟧/⟦no⟧ would recommend (separate from how much you enjoyed it).'),
     Object.keys(sites).length ? h('div', { class: 'tiny', style: { marginTop: '8px' } }, 'Converted from other sites by where each rating sits among your own ratings there (top 5% → S, next 10% A+, next 15% A, next 20% B+, next 20% B, next 15% C, next 10% D, bottom 5% F): ', Object.entries(sites).map(([k, v]) => `${M.SRC_NAME[k] || k} ${v.n} (${v.mode === 'percentile' ? 'by percentile' : 'too few: in proportion'})`).join(' · '), '. Tap a title and pick a tier to make it yours.') : null,
-    h('button', { class: 'btn sm', style: { marginTop: '8px' }, onClick: () => { const r = convertAll(S()); up(() => r.state); toast(r.changed ? `${plural(r.changed, 'converted tier')} updated` : 'All converted tiers are up to date', 'ok'); } }, '↻ Recompute converted tiers'));
+    h('button', { class: 'btn sm', style: { marginTop: '8px' }, onClick: () => { const r = convertAll(S()); up(() => r.state); toast(r.changed ? `${plural(r.changed, 'converted tier')} updated` : 'All converted tiers are up to date', 'ok'); } }, '⟦again⟧ Recompute converted tiers'));
 }
 export function renderReview() {
   const s = S(); if (!Object.keys(s.media || {}).length) return [h('h1', {}, 'Review'), empty('Finish something and your first month in review appears here.')];
@@ -87,8 +87,8 @@ export function renderReview() {
   const hero = h('div', { class: 'card hero rv-hero' }, sticker(r.kind === 'year' ? 'Year in review' : 'Month in review', 'pink'), h('div', { class: 'rv-label' }, r.label),
     h('div', { class: 'rv-stats' }, ...[[r.n, 'finished'], [`${r.hours}h`, 'spent'], [r.activeDays, 'active days'], [r.streak, 'day run']].map(([b, l]) => h('div', {}, h('b', {}, String(b)), h('small', {}, l)))),
     r.prevN || r.n ? h('div', { class: 'tiny dim' }, `${RV.periodOf(r.prev).label}: ${r.prevN} finished · ${r.prevHours}h`) : null,
-    h('div', { class: 'row wrap', style: { marginTop: '12px' } }, h('button', { class: 'btn primary', onClick: () => playStory(r) }, '▶ Play the story'), r.kind === 'year' ? h('button', { class: 'btn', onClick: () => savePoster(r) }, '⬇ Year poster') : h('button', { class: 'btn ghost', onClick: () => { rt.mode = 'year'; rt.key = r.key.slice(0, 4); ctx.render(); } }, `${r.key.slice(0, 4)} so far →`)));
-  const kindRows = r.byKind.map(x => [`${x.kind.emoji} ${x.kind.name}`, x.n, x.kind.color]);
+    h('div', { class: 'row wrap', style: { marginTop: '12px' } }, h('button', { class: 'btn primary', onClick: () => playStory(r) }, '⟦play⟧ Play the story'), r.kind === 'year' ? h('button', { class: 'btn', onClick: () => savePoster(r) }, '⟦save⟧ Year poster') : h('button', { class: 'btn ghost', onClick: () => { rt.mode = 'year'; rt.key = r.key.slice(0, 4); ctx.render(); } }, `${r.key.slice(0, 4)} so far →`)));
+  const kindRows = r.byKind.map(x => [`${x.kind.art} ${x.kind.name}`, x.n, x.kind.color]);
   const tierRows = TIERS.filter(t => r.spread[t.id]).map(t => [t.id, r.spread[t.id], t.color]);
   const cards = [
     r.best.length ? h('div', { class: 'card' }, h('div', { class: 'title' }, r.kind === 'year' ? 'Best of the year' : 'Best of the month'), h('div', { class: 'best' }, ...r.best.map((m, i) => h('button', { class: `bst ${i === 0 ? 'first' : ''}`, onClick: () => ctx.openItem(m.id) }, coverEl(m, i === 0 ? 'md' : 'sm'), h('div', { class: 'grow' }, h('div', { class: 'small' }, h('b', {}, M.shown(m))), h('div', { class: 'tiny dim' }, `${M.kindOf(m.kind).one}${m.again ? ' · again' : ''}`)), tierBadge(m.finishScore))))) : null,

@@ -8,8 +8,8 @@ import * as P from './picks.js';
 import * as CZ from './custom.js';
 import { ctx, S } from './bits.js';
 import { coverEl, tierBadge, progressText } from './ui.js';
-import { weekRings, needsYou, ringSvg, plusMenu } from './today-ui.js';
-import { logSheet, addSheet, stepOn, STEP, STEP_L } from './item-ui.js';
+import { picksNow, weekRings, needsYou, ringSvg, plusMenu } from './today-ui.js';
+import { logSheet, stepOn, STEP, STEP_L } from './item-ui.js';
 
 export const WIDE = '(min-width: 1600px)';
 /** Which blocks each tab hides because it shows them already. */
@@ -19,7 +19,7 @@ const card = (cls, title, ...body) => h('section', { class: `bd-card ${cls}` }, 
 function next(res) {
   const p = res.picks[0]; if (!p) return null; const m = S().media[p.id];
   return card('bd-pick', h('span', {}, 'Tonight'), h('span', { class: `daychip d-${res.day.kind}` }, res.day.label),
-    h('button', { class: 'bd-next', onClick: () => ctx.openItem(m.id) }, coverEl(m, 'xs'), h('span', { class: 'grow' }, h('b', {}, M.shown(m)), h('span', { class: 'tiny dim' }, `⏱ ${p.label}`)), h('span', { class: 'bd-go', 'aria-hidden': 'true' }, '›')));
+    h('button', { class: 'bd-next', onClick: () => ctx.openItem(m.id) }, coverEl(m, 'xs'), h('span', { class: 'grow' }, h('b', {}, M.shown(m)), h('span', { class: 'tiny dim' }, `⟦time⟧ ${p.label}`)), h('span', { class: 'bd-go', 'aria-hidden': 'true' }, '›')));
 }
 function shelf() {
   const list = M.nowPlaying(S()).slice(0, 5); if (!list.length) return null;
@@ -47,11 +47,11 @@ function done() {
 }
 function actions() {
   const a = (icon, label, fn) => h('button', { class: 'bd-act', onClick: fn }, h('span', { class: 'bd-ai', 'aria-hidden': 'true' }, icon), label);
-  return card('bd-acts', h('span', {}, 'Quick'), h('div', { class: 'bd-actgrid' }, a('✚', 'Log', logSheet), a('＋', 'Add', () => addSheet()), a('🧠', 'Brain dump', () => ctx.go('backlog', 'dump')), a('⇣', 'Import', () => ctx.importSheet()), a('📊', 'Review', () => ctx.go('review')), a('⋯', 'Everything', plusMenu)));
+  return card('bd-acts', h('span', {}, 'Quick'), h('div', { class: 'bd-actgrid' }, a('⟦spark⟧', 'Log', logSheet), a('＋', 'Add', () => ctx.add()), a('⟦mind⟧', 'Brain dump', () => ctx.go('backlog', 'dump')), a('⟦load⟧', 'Import', () => ctx.importSheet()), a('⟦chart⟧', 'Review', () => ctx.go('review')), a('⋯', 'Everything', plusMenu)));
 }
 export function renderBoard(view) {
   const s = S(); if (!Object.keys(s.media || {}).length) return [actions()];
-  const res = P.picksFor(s, new Date(), { n: 6, kinds: CZ.visibleKinds(s) }), skip = SKIP[view] || [];
+  const res = picksNow(6), skip = SKIP[view] || [];
   const blocks = { next: () => next(res), shelf, week, needs, up: () => upNext(res), done, actions };
   return Object.entries(blocks).filter(([id]) => !skip.includes(id)).map(([id, fn]) => { try { return fn(); } catch (e) { console.warn('board', id, e); return null; } }).filter(Boolean);
 }

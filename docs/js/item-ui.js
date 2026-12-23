@@ -1,6 +1,7 @@
 // One title up close: the item sheet (status, progress, your tier, flags, dates, earlier plays, note, quotes), the finish
 // sheet (date, tier, flags, note — one tap from the shelf), adding a title (with a catalogue look-up) and editing one.
 import { h, toast, keyOf, fmtDate, fromKey, fmtDur } from './util.js';
+import { withSigns } from './icons.js';
 import * as M from './media.js';
 import * as C from './catalog.js';
 import * as CV from './covers.js';
@@ -38,10 +39,10 @@ function placeAt(id, n) {
   up(() => r.state); if (r.finished) return finishSheet(id);
   ctx.cheer(); undoToast(`${M.shown(m).slice(0, 60)} · ${progressText(S().media[id])}`, before);
 }
-/** "🇩🇪 In German": what you watch, read or play in German counts as study time. Not for albums. */
+/** "⟦de⟧ In German": what you watch, read or play in German counts as study time. Not for albums. */
 export function germanToggle(on, onChange) {
   const b = h('button', { type: 'button', class: 'flag de', title: 'Its minutes count as German study', onClick: () => { on = !on; paint(); onChange(on); } });
-  const paint = () => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.textContent = `🇩🇪 In German${on ? ' ✓' : ''}`; };
+  const paint = () => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.replaceChildren(...withSigns(`⟦de⟧ In German${on ? ' ✓' : ''}`)); };
   paint(); return b;
 }
 /** The book club: when you meet, and how much to read a day until then (less on shift days, more on days off). */
@@ -54,21 +55,21 @@ function clubCard(m, set) {
   return h('details', { class: 'card club', open: !!m.clubOn }, h('summary', {}, h('b', {}, 'Book club')), h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('span', { class: 'small' }, 'We meet on'), d, m.clubOn ? h('button', { class: 'btn ghost sm', onClick: () => set({ clubOn: '' }, 'Book club date removed') }, 'Clear') : null),
     m.clubOn ? h('div', { class: 'small muted', style: { marginTop: '6px' } }, m.clubOn < today() ? 'That date has passed. Pick the next one, or clear it.' : clubLine(m) || (m.total ? '' : 'Add the page count in Edit details to get pages per day.')) : h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, 'Set the date and you get pages per day, planned around your shifts.'));
 }
-/** Flags: ♥ comfort, ↻ rewatchable, would recommend (separate from how much you enjoyed it). */
+/** Flags: ⟦heart⟧ comfort, ⟦again⟧ rewatchable, would recommend (separate from how much you enjoyed it). */
 export function flagsEl(flags, onChange) {
   const f = { comfort: !!flags?.comfort, rewatch: !!flags?.rewatch, recommend: flags?.recommend || '' };
   const b = (on, label, title, fn) => h('button', { type: 'button', class: `flag ${on ? 'on' : ''}`, 'aria-pressed': String(on), title, onClick: fn }, label);
   const box = h('div', { class: 'flags' });
   const paint = () => box.replaceChildren(
-    b(f.comfort, '♥ Comfort', 'A comfort pick: MyLibrary offers it after nights', () => { f.comfort = !f.comfort; onChange({ ...f }); paint(); }),
-    b(f.rewatch, '↻ Again-able', 'Would watch / read / play it again', () => { f.rewatch = !f.rewatch; onChange({ ...f }); paint(); }),
-    h('span', { class: 'flag-rec' }, h('span', { class: 'tiny dim' }, 'Recommend?'), b(f.recommend === 'yes', '👍', 'Would recommend', () => { f.recommend = f.recommend === 'yes' ? '' : 'yes'; onChange({ ...f }); paint(); }), b(f.recommend === 'no', '👎', 'Would not recommend', () => { f.recommend = f.recommend === 'no' ? '' : 'no'; onChange({ ...f }); paint(); })));
+    b(f.comfort, '⟦heart⟧ Comfort', 'A comfort pick: MyLibrary offers it after nights', () => { f.comfort = !f.comfort; onChange({ ...f }); paint(); }),
+    b(f.rewatch, '⟦again⟧ Again-able', 'Would watch / read / play it again', () => { f.rewatch = !f.rewatch; onChange({ ...f }); paint(); }),
+    h('span', { class: 'flag-rec' }, h('span', { class: 'tiny dim' }, 'Recommend?'), b(f.recommend === 'yes', '⟦yes⟧', 'Would recommend', () => { f.recommend = f.recommend === 'yes' ? '' : 'yes'; onChange({ ...f }); paint(); }), b(f.recommend === 'no', '⟦no⟧', 'Would not recommend', () => { f.recommend = f.recommend === 'no' ? '' : 'no'; onChange({ ...f }); paint(); })));
   paint(); return box;
 }
 const titleBlock = (m) => h('div', { class: 'it-head' }, coverEl(m, 'lg'), h('div', { class: 'grow' },
   h('h2', { class: 'it-title' }, M.shown(m)),
   m.orig && m.en ? null : m.orig && M.norm(m.orig) !== M.norm(m.title) ? h('div', { class: 'small muted' }, m.orig) : null,
-  h('div', { class: 'small muted' }, [M.kindOf(m.kind).emoji + ' ' + M.kindOf(m.kind).one, m.year || '', m.creator].filter(Boolean).join(' · ')),
+  h('div', { class: 'small muted' }, [M.kindOf(m.kind).art + ' ' + M.kindOf(m.kind).one, m.year || '', m.creator].filter(Boolean).join(' · ')),
   h('div', { class: 'row wrap it-st' }, h('span', { class: `stchip s-${m.status}` }, M.statusWord(m.kind, m.status)), tierBadge(m.score, { auto: m.auto, big: true, src: m.src }), progressText(m) ? h('span', { class: 'small' }, progressText(m)) : null),
   bar(m)));
 
@@ -80,10 +81,10 @@ export function openItem(id) {
   const paint = () => {
     m = S().media?.[id]; if (!m) { close(); return; }
     const acts = [];
-    if (m.status === 'planned' || m.status === 'paused' || m.status === 'dropped') acts.push(h('button', { class: 'btn primary', onClick: () => { const b = S(); up(s => M.start(s, id)); ctx.cheer(); undoToast(`On the shelf: ${M.shown(m)}`, b); paint(); } }, m.status === 'planned' ? '▶ Start' : '▶ Back on the shelf'));
+    if (m.status === 'planned' || m.status === 'paused' || m.status === 'dropped') acts.push(h('button', { class: 'btn primary', onClick: () => { const b = S(); up(s => M.start(s, id)); ctx.cheer(); undoToast(`On the shelf: ${M.shown(m)}`, b); paint(); } }, m.status === 'planned' ? '⟦play⟧ Start' : '⟦play⟧ Back on the shelf'));
     if (m.status !== 'done') acts.push(h('button', { class: 'btn finish', onClick: () => { close(); finishSheet(id); } }, '✓ Finished'));
-    if (m.status === 'done') acts.push(h('button', { class: 'btn', onClick: () => { const before = S(); up(s => M.again(s, id)); undoToast(`Back on the shelf for another ${m.kind === 'book' || m.kind === 'manga' ? 'read' : m.kind === 'game' ? 'play' : 'watch'}`, before); paint(); } }, '↻ Again'));
-    if (m.status === 'doing') acts.push(h('button', { class: 'btn ghost', onClick: () => set({ status: 'paused' }, 'On hold') }, '⏸ On hold'), h('button', { class: 'btn ghost', onClick: () => set({ status: 'dropped' }, 'Dropped') }, '✕ Drop'));
+    if (m.status === 'done') acts.push(h('button', { class: 'btn', onClick: () => { const before = S(); up(s => M.again(s, id)); undoToast(`Back on the shelf for another ${m.kind === 'book' || m.kind === 'manga' ? 'read' : m.kind === 'game' ? 'play' : 'watch'}`, before); paint(); } }, '⟦again⟧ Again'));
+    if (m.status === 'doing') acts.push(h('button', { class: 'btn ghost', onClick: () => set({ status: 'paused' }, 'On hold') }, '⟦pause⟧ On hold'), h('button', { class: 'btn ghost', onClick: () => set({ status: 'dropped' }, 'Dropped') }, '✕ Drop'));
     const steps = m.status === 'doing' && STEPS[m.kind] ? h('div', { class: 'card it-prog' }, h('div', { class: 'title' }, m.kind === 'game' ? 'Log a session' : 'Move it on'),
       h('div', { class: 'row wrap' }, m.kind !== 'game' ? h('button', { class: 'btn sm ghost', 'aria-label': 'One back', disabled: !(m.progress > 0), onClick: () => { const b = S(); up(s => M.stepBack(s, id)); undoToast(`One back: ${progressText(S().media[id]) || M.shown(m)}`, b); paint(); } }, '−') : null,
         ...STEPS[m.kind].map(([n, l]) => h('button', { class: 'btn sm', onClick: (e) => { const b = S(), r = M.logProgress(b, id, { n }); up(() => r.state); if (r.finished) { close(); finishSheet(id); } else { ctx.cheer(e.currentTarget); undoToast(progressText(S().media[id]) || l, b); paint(); } } }, l)),
@@ -106,7 +107,7 @@ export function openItem(id) {
           ['From', `${M.SRC_NAME[m.src] || m.src}${m.extId ? ` · ${m.extId}` : ''}`]].filter(Boolean).flatMap(([a, b]) => [h('b', {}, a), h('span', {}, String(b))]))),
       h('div', { class: 'card' }, h('div', { class: 'title' }, 'Note'), h('textarea', { class: 'note', rows: 3, 'data-nodirty': '1', placeholder: 'What you thought, as long as you like', value: m.review || '', onChange: (e) => { up(s => M.setNote(s, id, e.target.value)); m = S().media[id]; toast('Saved', 'ok'); } }), h('div', { class: 'tiny dim' }, 'Private. Your journal in Citrus shows it too, unless you switch MyLibrary off there.')),
       (m.kind === 'book' || m.kind === 'manga') ? quotesCard(m, paint) : null,
-      h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn ghost', onClick: () => { close(); editSheet(id); } }, '✎ Edit details'), h('button', { class: 'btn ghost', onClick: () => coverSheet(id) }, '🖼 Cover'), h('span', { class: 'grow' }),
+      h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn ghost', onClick: () => { close(); editSheet(id); } }, '⟦pen⟧ Edit details'), h('button', { class: 'btn ghost', onClick: () => coverSheet(id) }, '⟦picture⟧ Cover'), h('span', { class: 'grow' }),
         confirmBtn('Delete', () => { const before = S(); up(s => M.deleteMedia(s, id)); close(); undoToast(`Deleted ${M.shown(m)}`, before); })));
   };
   paint();
@@ -164,7 +165,7 @@ export function addSheet(prefill = {}) {
   const look = () => { clearTimeout(timer); const q = title.value.trim(); chosen = null; if (q.length < 3 || !navigator.onLine) { results.replaceChildren(); return; }
     timer = setTimeout(async () => { results.replaceChildren(h('div', { class: 'tiny dim' }, 'Looking it up…')); try { const list = await C.searchAny(q, kind); if (title.value.trim() !== q) return;
       results.replaceChildren(...list.slice(0, 6).map(it => h('button', { type: 'button', class: 'lk', onClick: () => { chosen = it; title.value = it.orig && it.title !== it.orig ? M.composeTitle(it.orig, it.title) : it.title; if (it.creator) creator.value = it.creator; if (it.total) total.value = it.total; results.replaceChildren(h('div', { class: 'tiny ok' }, `✓ ${it.title}${it.year ? ` (${it.year})` : ''}`)); } },
-        it.cover ? h('img', { src: it.cover, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'lk-e' }, M.kindOf(kind).emoji), h('span', { class: 'grow' }, h('b', {}, it.title), h('small', {}, [it.year || '', it.creator, it.note].filter(Boolean).join(' · '))))));
+        it.cover ? h('img', { src: it.cover, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }) : h('span', { class: 'lk-e' }, M.kindOf(kind).art), h('span', { class: 'grow' }, h('b', {}, it.title), h('small', {}, [it.year || '', it.creator, it.note].filter(Boolean).join(' · '))))));
       if (!list.length) results.replaceChildren(h('div', { class: 'tiny dim' }, 'Nothing found online. You can still add it.'));
     } catch { results.replaceChildren(h('div', { class: 'tiny dim' }, 'The catalogue did not answer. You can still add it.')); } }, 450); };
   title.addEventListener('input', look);
@@ -183,7 +184,7 @@ export function addSheet(prefill = {}) {
   };
   if (prefill.creator) creator.value = prefill.creator;
   const { close, box } = ctx.sheet([h('h2', {}, 'Add a title'), prefill.from ? h('div', { class: 'tiny dim' }, `Shared from ${prefill.from}: nothing is saved until you tap Add.`) : null,
-    field('Kind', pick(M.KINDS.map(k => [k.id, `${k.emoji} ${k.name}`, k.color]), kind, (v) => { kind = v; look(); paintDe(); }, 'one-line')),
+    field('Kind', pick(M.KINDS.map(k => [k.id, `${k.art} ${k.name}`, k.color]), kind, (v) => { kind = v; look(); paintDe(); }, 'one-line')),
     field('Title', title, results), deBox,
     field('Where it goes', pick([['planned', 'Backlog'], ['doing', 'On the shelf'], ['done', 'Finished']], status, (v) => { status = v; paintTier(); })),
     tierBox, h('details', { class: 'adv' }, h('summary', { class: 'small' }, 'More details'), field('', creator), field('', total)),
@@ -200,7 +201,7 @@ export function editSheet(id) {
   const f = { title: inp('title', 'Title'), orig: inp('orig', 'Original title'), en: inp('en', 'English title'), creator: inp('creator', 'Creator'), year: inp('year', 'Year', 'number'), total: inp('total', 'Total', 'number'), runtime: inp('runtime', 'Minutes', 'number'), length: inp('length', 'Hours to finish', 'number'), cover: inp('cover', 'Cover image address', 'url'), genres: h('input', { type: 'text', value: (m.genres || []).join(', '), 'aria-label': 'Genres' }), startedAt: inp('startedAt', 'Started', 'date'), finishedAt: inp('finishedAt', 'Finished', 'date') };
   let kind = m.kind, status = m.status;
   const { close } = ctx.sheet([h('h2', {}, 'Edit details'),
-    field('Kind', pick(M.KINDS.map(k => [k.id, `${k.emoji} ${k.name}`, k.color]), kind, (v) => { kind = v; })),
+    field('Kind', pick(M.KINDS.map(k => [k.id, `${k.art} ${k.name}`, k.color]), kind, (v) => { kind = v; })),
     field('Status', pick(Object.entries(M.STATUS), status, (v) => { status = v; })),
     field('Title', f.title), h('div', { class: 'grid2' }, field('Original-language title', f.orig), field('English title', f.en)), h('div', { class: 'tiny dim' }, 'With both, MyLibrary shows “Original (English)”.'),
     field('By', f.creator), h('div', { class: 'grid2' }, field('Year', f.year), field(m.kind === 'game' ? 'Hours played (Steam fills it)' : m.kind === 'album' ? 'Tracks' : 'Episodes / pages / chapters', f.total)),
@@ -222,5 +223,5 @@ export function logSheet() {
     h('div', { class: 'list' }, ...shelf.slice(0, 10).map(m => h('div', { class: 'lrow static' }, coverEl(m, 'sm'), h('div', { class: 'grow' }, h('div', { class: 'lr-t' }, M.shown(m)), h('div', { class: 'lr-m' }, progressText(m) || M.statusWord(m.kind, m.status))),
       STEPS[m.kind] ? h('button', { class: 'btn sm', onClick: (e) => { const row = e.currentTarget.closest('.lrow'), last = m.total && m.kind !== 'game' && (S().media[m.id]?.progress || 0) + STEP[m.kind] >= m.total; if (last) close(); stepOn(m.id, e.currentTarget); const now = S().media[m.id]; if (now) row.querySelector('.lr-m').textContent = progressText(now); } }, STEP_L[m.kind]) : null,
       h('button', { class: 'btn sm finish', onClick: () => { close(); finishSheet(m.id); } }, '✓')))),
-    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); addSheet({ status: 'done' }); } }, '＋ Finished something'), h('button', { class: 'btn', onClick: () => { close(); addSheet({ status: 'doing' }); } }, '▶ Started one'))]);
+    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); ctx.add('', 'done'); } }, '＋ Finished something'), h('button', { class: 'btn', onClick: () => { close(); ctx.add('', 'doing'); } }, '⟦play⟧ Started one'))]);
 }

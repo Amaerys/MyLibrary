@@ -43,8 +43,8 @@ const time = '2026-12-28T21:15:00+03:00';
   kitsuUp = true; asked.length = 0; await p.reload(); const n = () => S(p).then(x => Object.values(x.media).filter(m => /^an/.test(m.id) && m.cover).length); await p.waitForFunction(() => Object.values(JSON.parse(localStorage.getItem('sudachi.state.v1')).media).filter(m => /^an/.test(m.id) && m.malId && !m.cover).length === 0, null, { timeout: 15000 }).catch(() => {});
   check(asked.filter(u => /mappings/.test(u)).length <= 4 && (await n()) >= 60, `${await n()} covers after ${asked.filter(u => /mappings/.test(u)).length} questions to Kitsu`);
   console.log('Add a title, with AniList down');
-  await p.click('#btnLog'); await sleep(300); await p.click('.pm-opt:has-text("Add a title")'); await sleep(300); await p.click('.sheet .seg button:has-text("Anime")'); await p.fill('.sheet input[aria-label=Title]', 'Some New Show'); await sleep(2500);
-  check(/Some New Show/.test(await p.locator('.sheet').innerText()) && !/did not answer/.test(await p.locator('.sheet').innerText()), 'the search still finds it, through MyAnimeList');
+  await p.click('#btnLog'); await sleep(300); await p.click('.pm-opt:has-text("Add a title")'); await sleep(300); await p.click('.search .kc:has-text("Anime")'); await p.fill('.search input[aria-label=Title]', 'Some New Show'); await sleep(2500);
+  check(/Some New Show/.test(await p.locator('.search .sr-web .web').first().innerText()), 'the search still finds it, through MyAnimeList');
   check(!errors.filter(e => !/40[34]|503|Failed to load/.test(e)).length, `no page errors ${errors.slice(0, 2).join(' | ')}`); await ctx.close();
 }
 await browser.close(); server.close(); console.log(bad() ? `\n${bad()} FAILED` : '\nall passed'); process.exit(bad() ? 1 : 0);

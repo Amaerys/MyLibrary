@@ -52,12 +52,12 @@ function card(x) {
     coverEl({ id: it.id, kind: it.kind, title: it.title, cover: picOf(it.id) }, 'sm'),
     h('div', { class: 'grow' },
       h('div', { class: 'de-h' }, h('span', { class: `de-lv l-${it.level}` }, it.level), h('b', { class: 'de-t' }, it.title)),
-      h('div', { class: 'tiny dim' }, [`${k.emoji} ${it.en && M.norm(it.en) !== M.norm(it.title) ? it.en : it.creator || k.one}`, it.year || '', size === '0m' ? '' : size, VOICE[it.de]].filter(Boolean).join(' · ')),
+      h('div', { class: 'tiny dim' }, [`${k.art} ${it.en && M.norm(it.en) !== M.norm(it.title) ? it.en : it.creator || k.one}`, it.year || '', size === '0m' ? '' : size, VOICE[it.de]].filter(Boolean).join(' · ')),
       h('div', { class: 'small de-why' }, it.why),
       x.because ? h('div', { class: 'de-be tiny' }, x.because) : null,
       h('div', { class: 'de-ws' }, ...it.where.map(whereEl)),
       x.mine ? h('div', { class: 'row wrap de-a' }, h('button', { class: 'btn sm ghost', onClick: () => ctx.openItem(x.mine.id) }, `✓ yours: ${M.statusWord(x.mine.kind, x.mine.status).toLowerCase()}`))
-        : h('div', { class: 'row wrap de-a' }, h('button', { class: 'btn sm primary', 'aria-label': `${again ? 'Again in German' : 'Start'}: ${it.title}`, onClick: () => add(x, 'doing') }, again ? '↻ Again, in German' : '▶ Start'),
+        : h('div', { class: 'row wrap de-a' }, h('button', { class: 'btn sm primary', 'aria-label': `${again ? 'Again in German' : 'Start'}: ${it.title}`, onClick: () => add(x, 'doing') }, again ? '⟦again⟧ Again, in German' : '⟦play⟧ Start'),
           again ? null : h('button', { class: 'btn sm', 'aria-label': `To the backlog: ${it.title}`, onClick: () => add(x, 'planned') }, '＋ Backlog'),
           h('button', { class: 'btn sm ghost', 'aria-label': `Not for me: ${it.title}`, title: 'Not for me', onClick: () => { const b = S(); up(s => M.dismissSuggestion(s, `de:${it.id}`)); undoToast(`Hidden: ${it.title}`, b); } }, '✕'))));
 }
@@ -103,7 +103,7 @@ export function germanCard(now = new Date(), pickId = '') {
   }
   if (m.id === pickId) return null;   // the pick above is already in German
   const step = m.kind === 'book' ? `+${g.sitting.units} p` : STEP_L[m.kind];
-  const act = m.status !== 'doing' ? h('button', { class: 'btn', onClick: () => { const b = S(); up(x => M.start(x, m.id)); undoToast(`On the shelf: ${M.shown(m)}`, b); } }, '▶ Start')
+  const act = m.status !== 'doing' ? h('button', { class: 'btn', onClick: () => { const b = S(); up(x => M.start(x, m.id)); undoToast(`On the shelf: ${M.shown(m)}`, b); } }, '⟦play⟧ Start')
     : STEP[m.kind] ? h('button', { class: 'btn', 'aria-label': `${step} on ${M.shown(m)}`, onClick: (e) => stepOn(m.id, e.currentTarget, m.kind === 'book' ? g.sitting.units : 0) }, step) : h('button', { class: 'btn', onClick: () => finishSheet(m.id) }, '✓ Finished');
   return h('div', { class: 'card decard' }, head, h('div', { class: 'row de-row' }, h('button', { class: 'de-hit grow', type: 'button', onClick: () => ctx.openItem(m.id) }, coverEl(m, 'xs'), h('span', { class: 'grow' }, h('b', {}, M.shown(m)), h('span', { class: 'small muted' }, `${g.sitting.label}${/·/.test(g.sitting.label) ? '' : ` · ${fmtDur(g.sitting.minutes)}`}`))), act));
 }

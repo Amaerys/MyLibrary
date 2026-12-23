@@ -111,11 +111,11 @@ async function enrichSubjects(s, max = 8) {
 
 // ───────────────────────────── explore the whole catalogue
 export const EXPLORE = [
-  ['fantasy', '🐉', 'Fantasy', 'fantasy'], ['scifi', '🚀', 'Science fiction', 'science fiction'], ['mystery', '🕵️', 'Mystery', 'mystery'], ['horror', '🕯', 'Horror', 'horror'], ['romance', '💞', 'Romance', 'romance'], ['historical', '🏛', 'Historical fiction', 'historical fiction'],
-  ['literary', '✒️', 'Literary fiction', 'literary fiction'], ['classics', '📜', 'Classics', 'classics', '[* TO 1950]'], ['philosophy', '🧠', 'Philosophy', 'philosophy'], ['psychology', '🔍', 'Psychology', 'psychology'], ['science', '🔬', 'Science', 'popular science'], ['history', '🗺', 'History', 'world history'],
-  ['biography', '🪪', 'Biography', 'biography'], ['medicine', '🩺', 'Medicine', 'medicine'], ['poetry', '🪶', 'Poetry', 'poetry'], ['short', '📖', 'Short stories', 'short stories'], ['essays', '📝', 'Essays', 'essays'], ['graphic', '🎨', 'Graphic novels', 'graphic novels'],
-  ['russian', '🇷🇺', 'Russian', 'russian literature'], ['japanese', '🇯🇵', 'Japanese', 'japanese literature'], ['latam', '🌎', 'Latin American', 'latin american literature'], ['african', '🌍', 'African', 'african literature'], ['arabic', '🕌', 'Arabic', 'arabic literature'], ['french', '🇫🇷', 'French', 'french literature'],
-  ['german', '🇩🇪', 'German', 'german literature'], ['indian', '🇮🇳', 'Indian', 'indian literature'], ['persian', '🏺', 'Persian', 'persian literature'], ['chinese', '🇨🇳', 'Chinese', 'chinese literature'], ['nordic', '❄️', 'Nordic', 'scandinavian literature'], ['korean', '🇰🇷', 'Korean', 'korean literature'], ['nobel', '🏅', 'Nobel laureates', 'nobel prize winners'],
+  ['fantasy', '', 'Fantasy', 'fantasy'], ['scifi', '', 'Science fiction', 'science fiction'], ['mystery', '', 'Mystery', 'mystery'], ['horror', '', 'Horror', 'horror'], ['romance', '', 'Romance', 'romance'], ['historical', '', 'Historical fiction', 'historical fiction'],
+  ['literary', '', 'Literary fiction', 'literary fiction'], ['classics', '', 'Classics', 'classics', '[* TO 1950]'], ['philosophy', '', 'Philosophy', 'philosophy'], ['psychology', '', 'Psychology', 'psychology'], ['science', '', 'Science', 'popular science'], ['history', '', 'History', 'world history'],
+  ['biography', '', 'Biography', 'biography'], ['medicine', '', 'Medicine', 'medicine'], ['poetry', '', 'Poetry', 'poetry'], ['short', '', 'Short stories', 'short stories'], ['essays', '', 'Essays', 'essays'], ['graphic', '', 'Graphic novels', 'graphic novels'],
+  ['russian', '', 'Russian', 'russian literature'], ['japanese', '', 'Japanese', 'japanese literature'], ['latam', '', 'Latin American', 'latin american literature'], ['african', '', 'African', 'african literature'], ['arabic', '', 'Arabic', 'arabic literature'], ['french', '', 'French', 'french literature'],
+  ['german', '', 'German', 'german literature'], ['indian', '', 'Indian', 'indian literature'], ['persian', '', 'Persian', 'persian literature'], ['chinese', '', 'Chinese', 'chinese literature'], ['nordic', '', 'Nordic', 'scandinavian literature'], ['korean', '', 'Korean', 'korean literature'], ['nobel', '', 'Nobel laureates', 'nobel prize winners'],
 ];
 async function topInSubject(subject, { before = '', limit = 24, minRatings = 20 } = {}) {
   const q = `subject:"${subject}"${before ? ` first_publish_year:${before}` : ''}`;

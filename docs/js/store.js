@@ -20,6 +20,9 @@ function defaults() {
     app: 'sudachi',
     updatedAt: 0,
     media: {},                // id -> {kind, title, orig, en, status, score 0-10 (½ steps), auto (score converted from srcRating), srcRating, flags {comfort, rewatch, recommend}, progress, total, unit, creator, genres[], year, cover, src, extId, malId, startedAt, finishedAt, minutes, runtime, length (h), log[{d, n, m}], plays[{d, score}], quotes[], review, createdAt, at}
+    lists: {},                // your own lists: id -> {title, art, ranked, items [media ids in your order], createdAt, at}
+    views: {},                // saved views of the Library: id -> {title, art, f {kind, status, sort, …}, createdAt, at}
+    taken: {},                // what came from Citrus: 'cx-<id>' -> {title, date, s: done|ask|no, why, mid, item, at}, so nothing is taken twice
     meta: {},                 // goals {book, film, game, anime, all}, dismissed[], steam {id, url, last {appid: minutes}}, mal {user}, triage[] — field by field, edit times in stamps 'meta:<k>'
     deleted: {},              // tombstones 'media:<id>' -> time, so deletions survive merges
     stamps: {},               // edit times of values that have no `at` of their own: 'set:<k>'
@@ -33,9 +36,9 @@ function defaults() {
 // ════════════════════════════════════════ shapes
 // Map collections whose values are records (objects): collection -> tombstone prefix. The merge and the sanitizer both read this table,
 // so a collection added here is cleaned on load and merged record by record.
-export const RECORD_MAPS = { media: 'media' };
+export const RECORD_MAPS = { media: 'media', lists: 'lists', views: 'views', taken: 'taken' };   // the prefix of a new one must be its own name: older copies merge what they don't know that way
 // Fields the views use without checking (`.toLowerCase()`, `.filter()`): repaired to the right type rather than dropping the record.
-const FIELDS = { media: { title: 's', kind: 's', status: 's', genres: 'a', log: 'a', plays: 'a', quotes: 'a', creator: 's', finishedAt: 's', startedAt: 's' } };
+const FIELDS = { media: { title: 's', kind: 's', status: 's', genres: 'a', log: 'a', plays: 'a', quotes: 'a', creator: 's', finishedAt: 's', startedAt: 's' }, lists: { items: 'a' } };
 const CELL_MAPS = [];
 const NUM_MAPS = ['deleted', 'stamps'];          // key -> number
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -62,6 +65,8 @@ export function sanitize(input, report = { fixed: 0, notes: [] }) {
     if (!String(v.title).trim()) return undefined;
     let r = v;
     for (const [f, t] of Object.entries(FIELDS[k] || {})) if (t === 's' ? typeof r[f] !== 'string' : !Array.isArray(r[f])) { if (r === v) { r = { ...v }; fix(`${k}.${id}.${f}`, false); } r[f] = t === 's' ? str(r[f]) : []; }
+    if (k === 'views' && !isObj(r.f)) { r = { ...r, f: {} }; fix(`${k}.${id}.f`, false); }
+    if (k !== 'media') return r;
     if (!(+r.score >= 0 && +r.score <= 10)) { if (r === v) r = { ...v }; r.score = 0; fix(`${k}.${id}.score`, false); }
     if (r.flags !== undefined && !isObj(r.flags)) { if (r === v) r = { ...v }; r.flags = {}; fix(`${k}.${id}.flags`, false); }
     return r;

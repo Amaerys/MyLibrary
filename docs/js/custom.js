@@ -27,6 +27,24 @@ export function custom(s) {
     look: { accent: ids(ACCENTS).includes(l.accent) ? l.accent : 'sudachi', stickers: l.stickers !== false, motion: l.motion !== false, covers: l.covers !== false },
   };
 }
+// How titles look on a wall and in the rows of Today. A key of its own (settings.cards): a copy from before 1.14 keeps it, but would drop it inside `custom`.
+export const SIZES = [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], UNDER = [['auto', 'What fits'], ['creator', 'Who made it'], ['year', 'Year'], ['genre', 'Genre'], ['time', 'Length'], ['none', 'Nothing']];
+export function cards(s) { const c = s?.settings?.cards || {}, one = (l, v, d) => ids(l).includes(v) ? v : d; return { size: one(SIZES, c.size, 'm'), under: one(UNDER, c.under, 'auto'), even: c.even !== false, names: c.names !== false, tiers: c.tiers !== false, dots: c.dots !== false }; }
+export const setCards = (s, patch) => ({ ...s, settings: { ...s.settings, cards: { ...cards(s), ...patch } } });
+// Today's blocks: order, folded, taken off. Its own key (settings.home) for the same reason; the old place is kept in step for older copies.
+export const EXTRAS = [['almost', 'Nearly finished'], ['recent', 'Just finished'], ['onday', 'On this day'], ['long', 'Waiting longest'], ['lucky', 'Lucky dip']];
+const FOLD = ['up', 'comfort', 'discover', 'goals'];
+/** [{ id, st: 'on' | 'fold' | 'off' }], every block there is, yours first in your order. New blocks, lists and views start off. */
+export function home(s) {
+  const h = s?.settings?.home, old = custom(s).today.rows, own = ids(ROWS), can = [...own, ...ids(EXTRAS), ...Object.keys(s?.lists || {}).map(x => `list:${x}`), ...Object.keys(s?.views || {}).map(x => `view:${x}`)];
+  const order = h ? arr(h.order, can) : old.order, off = h ? arr(h.off, can) : old.hidden, fold = h ? arr(h.fold, can) : FOLD, all = [...order, ...can.filter(x => !order.includes(x))];
+  return all.map(id => ({ id, st: off.includes(id) || (!order.includes(id) && !own.includes(id)) ? 'off' : fold.includes(id) ? 'fold' : 'on' }));
+}
+export function setHome(s, items) {
+  const of = (st) => items.filter(b => b.st === st).map(b => b.id), own = ids(ROWS), n = setCustom(s, 'today', { rows: { order: items.map(b => b.id).filter(x => own.includes(x)), hidden: of('off').filter(x => own.includes(x)) } });
+  return { ...n, settings: { ...n.settings, home: { order: items.map(b => b.id), fold: of('fold'), off: of('off') } } };
+}
+export function resetHome(s) { const n = setCustom(s, 'today', { rows: {} }), { home: _, ...rest } = n.settings; return { ...n, settings: { ...rest, home: null } }; }
 /** Change one part: returns the new state (patch is merged one level deep). */
 export function setCustom(s, part, patch) { const cur = custom(s); return { ...s, settings: { ...s.settings, custom: { ...cur, [part]: typeof patch === 'object' && !Array.isArray(patch) ? { ...cur[part], ...patch } : patch } } }; }
 export const toggleIn = (list, id) => list.includes(id) ? list.filter(x => x !== id) : [...list, id];

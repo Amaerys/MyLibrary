@@ -25,13 +25,18 @@ import * as IU from './import-ui.js';
 import * as GU from './german.js';
 import * as GP from './german-picks.js';
 import * as IT from './item-ui.js';
-import { ctx, undoStep } from './bits.js';
+import * as Q from './quick.js';
+import * as K from './take.js';
+import { homeEditor } from './home-ui.js';
+import { openSearch } from './search-ui.js';
+import { watchKeys } from './nav.js';
+import { ctx, undoStep, undoToast } from './bits.js';
 import { coverEl, showCovers, bareOnPage } from './ui.js';
 import * as CV from './covers.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.13.0';
+export const VERSION = '1.14.0';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -72,16 +77,19 @@ async function boot() {
     else if (e.key === ',') show('more');
     else if (e.key === 'l') { IT.logSheet(); e.preventDefault(); }
     else if (e.key === '+') { TU.plusMenu(); e.preventDefault(); }
-    else if (e.key === 'a') { IT.addSheet(); e.preventDefault(); }
+    else if (e.key === 'a') { openSearch({ add: true }); e.preventDefault(); }
     else if (e.key === 'd') { go('backlog', 'dump'); e.preventDefault(); }
     else if (e.key === 'i') { IU.importSheet(); e.preventDefault(); }
     else if (e.key === '?') { shortcutsSheet(); e.preventDefault(); }
   });
   window.addEventListener('online', () => { rt.online = true; renderSync(); CV.wake(); coversSoon(); setTimeout(() => { if (G.isSignedIn()) refreshAll(false); }, 1500); });   // back online: save what waited
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
-  Object.assign(ctx, { S, update: (fn) => store.update(fn), sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), undoTo, cheer,
+  const quick = (id) => Q.quickMenu(id, rt.view === 'library' ? [['⟦pick⟧', 'Select', () => LU.selectFrom(id)]] : []);
+  Object.assign(ctx, { quick, add: (q = '', status = '') => openSearch({ q, status, add: true }), S, update: (fn) => store.update(fn), sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), undoTo, cheer,
     goals: () => rt.hub.goals || { aims: [] }, germanHub: () => rt.hub.german || null, kinds: kindsOf, hasShifts: () => R.has(), signedIn: () => G.isSignedIn(), wasSignedIn: () => G.wasSignedIn(), syncing: () => rt.syncing, signIn, migrateNow, importSheet: (w) => IU.importSheet(w),
     openItem: (id) => IT.openItem(id), finish: (id) => IT.finishSheet(id), sync: () => refreshAll(true) });
+  Q.watchHolds(quick);
+  watchKeys({ menu: (el) => { const id = Q.idOf(el); if (id) quick(id); return !!id; }, back: () => { if (!closeTopSheet() && rt.view !== 'today') show('today'); }, search: () => openSearch(), tab: (d) => { if (document.querySelector('.sheet-bg, .story, body > .search')) return; const t = [...CZ.visibleTabs(S()), 'more'], i = t.indexOf(rt.view); show(t[(i + d + t.length) % t.length]); document.activeElement?.blur?.(); } });
   store.subscribe(() => { applyLook(); render(); publishSoon(); coversSoon(); });
   store.onRemoteSync(scheduleRemoteSave);
   if (wasDirty()) rt.saveDirty = true;   // an edit from the last visit never reached Drive: the next sync saves it
@@ -137,7 +145,7 @@ function cheer(from, big = false) {
   const colors = ['#b8f03c', '#ff2e88', '#21d4fd', '#ff7a1a', '#a77bff', '#fff'];
   for (let i = 0; i < (big ? 26 : 12); i++) {
     const p = document.createElement('i'), a = Math.random() * Math.PI * 2, d = (big ? 70 : 40) + Math.random() * (big ? 140 : 70);
-    p.className = 'confetti'; p.textContent = i % 4 === 0 ? '✦' : ''; p.style.cssText = `left:${x}px;top:${y}px;${i % 4 ? `background:${colors[i % colors.length]};` : `color:${colors[i % colors.length]};`}--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 40}px;--r:${Math.random() * 540 - 270}deg;`;
+    p.className = 'confetti'; p.textContent = i % 4 === 0 ? '★' : ''; p.style.cssText = `left:${x}px;top:${y}px;${i % 4 ? `background:${colors[i % colors.length]};` : `color:${colors[i % colors.length]};`}--dx:${Math.cos(a) * d}px;--dy:${Math.sin(a) * d - 40}px;--r:${Math.random() * 540 - 270}deg;`;
     document.body.append(p); setTimeout(() => p.remove(), 1100);
   }
 }
@@ -159,6 +167,7 @@ function handleIncoming() {
     if (from === 'citrus') { rt.fromCitrus = true; try { sessionStorage.setItem('sudachi.fromCitrus', '1'); } catch {} }
     else { try { if (sessionStorage.getItem('sudachi.fromCitrus')) rt.fromCitrus = true; } catch {} }   // kept over a reload
     if (from === 'mandarin' || from === 'opus') rt.fromMandarin = true;
+    if (action === 'take') { const it = K.fromLink(location.hash); history.replaceState(null, '', location.pathname + '#today'); rt.handled = true; go('today'); setTimeout(() => takeLink(it), 300); return; }
     // a link shared to the installed app (manifest share_target): open Add, filled in; nothing saved until tapped
     if (q.has('text') || q.has('url') || q.has('title')) {
       const sh = parseShared({ title: q.get('title') || '', text: q.get('text') || '', url: q.get('url') || '' });
@@ -180,7 +189,7 @@ function handleIncoming() {
     const later = (fn) => setTimeout(fn, 300);
     if (target[1] === 'log') later(() => IT.logSheet());
     else if (target[1] === 'open') later(() => { const id = q.get('id') || ''; if (S().media?.[id]) IT.openItem(id); else toast('That title is not in this library'); });
-    else if (target[1] === 'add') later(() => IT.addSheet());
+    else if (target[1] === 'add') later(() => openSearch({ add: true }));
     else if (target[1] === 'import') later(() => IU.importSheet());
     else if (target[1] === 'search') later(() => openSearch());
     else if (target[1] === 'relay') later(() => document.querySelector('#view-more .relay')?.scrollIntoView({ block: 'start' }));
@@ -235,6 +244,7 @@ function show(view, { top = false } = {}) {
   view = OLD[view] || view;
   if (!VIEWS.includes(view)) view = 'today';
   if (rt.shown) scrolls[rt.view] = window.scrollY;
+  if (rt.view === 'library' && view !== 'library') LU.stopSelecting();
   const same = rt.shown && rt.view === view; rt.shown = true;
   document.documentElement.dataset.view = view;
   rt.view = view;
@@ -271,7 +281,7 @@ wide?.addEventListener?.('change', () => renderBoard());
 function crashCard(e) {
   return h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This screen hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another tab, sync, or download a backup and tell Claude what you tapped.'),
     h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, String(e?.message || e).slice(0, 160)),
-    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => location.reload() }, 'Reload'), h('button', { class: 'btn sm', onClick: downloadBackup }, '⬇ Backup')));
+    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => location.reload() }, 'Reload'), h('button', { class: 'btn sm', onClick: downloadBackup }, '⟦save⟧ Backup')));
 }
 
 // Interfaces: Sudachi (Cyber Pop × Pop-punk, the default) and the family's Arcade / Clean / Paper + text size, chosen per device
@@ -436,7 +446,7 @@ function classifyChanges(changes, w) {
     const par = c.parents || [];
     if (par.includes(w.me) && (c.name === 'state.json' || /^media-\d\d\.json$/.test(c.name || '')) && (c.props?.rev || '') !== G.seenRev(c.name)) plan.state = true;
     if (w.mandarin && par.includes(w.mandarin) && c.name === 'shifts.json') plan.hub = true;
-    if (w.citrus && par.includes(w.citrus) && c.name === 'plan.json') plan.hub = true;
+    if (w.citrus && par.includes(w.citrus) && (c.name === 'plan.json' || c.name === 'outbox.json')) plan.hub = true;
     const tag = c.props?.citrusApp;   // folders are found by tag: a tagged folder Sudachi uses that is new to it (or was re-tagged) means look again
     if (c.mimeType === 'application/vnd.google-apps.folder' && ['sudachi', 'mandarin', 'citrus'].includes(tag) && c.id !== w[tag === 'sudachi' ? 'me' : tag]) { G.forgetFolders(); return null; }
   }
@@ -453,7 +463,8 @@ function saveHubCache() { try { localStorage.setItem(HUB_KEY, JSON.stringify(rt.
 /** Read Mandarin's shifts.json and Citrus's plan.json (goals) and — until the Library is taken over — Citrus's state (once). Read only. */
 async function syncHub() {
   const root = S().settings.driveFolder;
-  const [sh, pl, yz] = await Promise.all([G.readOtherFile(root, 'mandarin', 'shifts.json').catch(() => null), G.readOtherFile(root, 'citrus', 'plan.json').catch(() => null), G.readOtherFile(root, 'yuzu', 'status.json').catch(() => null)]);
+  const [sh, pl, yz, ob] = await Promise.all([G.readOtherFile(root, 'mandarin', 'shifts.json').catch(() => null), G.readOtherFile(root, 'citrus', 'plan.json').catch(() => null), G.readOtherFile(root, 'yuzu', 'status.json').catch(() => null), G.readOtherFile(root, 'citrus', 'outbox.json').catch(() => null)]);
+  if (ob?.data) takeFrom(ob.data);
   if (yz?.data) rt.hub.german = GP.cleanHub(yz.data);   // your level, from the deck you play in Yuzu (extra.levels)
   if (sh?.data) { if (R.set(sh.data)) { rt.hub.shiftsAt = sh.modifiedTime || ''; rt.hub.shiftsError = ''; } else rt.hub.shiftsError = 'Opus’s shifts.json could not be read'; }
   else rt.hub.shiftsError = 'Opus has not published shifts.json yet';
@@ -465,6 +476,19 @@ async function syncHub() {
     if (citrus?.data && !S().migrated) offerMigration(citrus.data, 'Citrus on Drive');
   }
   saveHubCache();
+}
+/** What you typed in Citrus and confirmed there: taken once each, one quiet line, with Undo. */
+function takeFrom(box) {
+  const items = K.waiting(S(), box); rt.hub.box = (Array.isArray(box?.items) ? box.items : []).map(x => String(x?.id || '')).filter(Boolean).slice(0, 500); if (!items.length) return;
+  const before = S(), lines = []; let s = K.tidy(before), ask = 0; for (const it of items) { const r = K.take(s, it); s = r.state; if (r.s === 'ask') ask++; else if (r.line) lines.push(r.line); }
+  store.update(() => s); if (lines.length) undoToast(`From Citrus: ${lines.length > 2 ? `${lines.length} things` : lines.join(' · ')}`, before); else if (ask) toast('From Citrus: one question on Today');
+}
+/** The same by a link. A link can come from anyone: only an item that Citrus's own file has already shown us goes in without a tap. */
+function takeLink(item) {
+  if (!item) return toast('That link had nothing for MyLibrary in it'); if (K.known(S(), item.id)) return toast('Already in MyLibrary');
+  const run = () => { const b = S(), r = K.take(b, item); store.update(() => r.state); r.s === 'ask' ? toast('One question about it, on Today') : undoToast(`From Citrus: ${r.line}`, b); };
+  if ((rt.hub.box || []).includes(item.id)) return run();
+  const { close } = sheet([h('h2', {}, 'From Citrus'), h('p', {}, h('b', {}, K.say(item))), h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); run(); } }, 'Save it'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Not now'))]);
 }
 // Taking the Library over from Citrus: offered once, with an Undo and a copy kept on Drive before it runs
 let migrationOffered = false;
@@ -539,25 +563,6 @@ ctx.coverBroke = (id, url) => { if (navigator.onLine && S().media?.[id] && !cove
 /** Steam syncs on its own at most every 6 hours (only with the relay and a Steam profile set). */
 function steamDue() { const st = S().meta?.steam; return !!(S().meta?.relay && st?.id && st.last && Date.now() - (st.at || 0) > 6 * 3600000); }
 
-// ---------------- search: every title, by its original or English name, creator or genre
-function openSearch() {
-  if (document.querySelector('.search')) return;
-  let sel = 0, hits = [];
-  const list = h('div', { class: 'res' });
-  const paint = (q) => {
-    const s = S(), all = Object.values(s.media || {});
-    hits = (q.trim() ? M.filterShelf(all, { q, sort: 'recent' }) : M.nowPlaying(s)).slice(0, 30).map(m => ({ m, name: M.shown(m), sub: [M.kindOf(m.kind).emoji + ' ' + M.statusWord(m.kind, m.status), T.tierText(m.score), m.year || '', m.creator].filter(Boolean).join(' · '), open: () => IT.openItem(m.id) }));
-    if (q.trim() && !hits.length) hits.push({ name: `＋ Add “${q.trim()}”`, sub: 'not in your library yet', open: () => IT.addSheet({ title: q.trim() }) });
-    sel = 0;
-    list.replaceChildren(...(hits.length ? hits.map((x, i) => h('button', { class: `item ${i === sel ? 'hl' : ''}`, onClick: () => { box.remove(); x.open(); } }, x.m ? coverEl(x.m, 'xs') : null, h('div', { class: 'grow' }, h('div', { class: 'name' }, x.name), h('div', { class: 'meta' }, String(x.sub).slice(0, 110))))) : [h('div', { class: 'empty small' }, 'Type to search your library')]));
-  };
-  const inp = h('input', { type: 'search', placeholder: 'Search titles, creators, genres', 'aria-label': 'Search', onInput: (e) => paint(e.target.value), onKeydown: (e) => {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { sel = Math.max(0, Math.min(hits.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); [...list.querySelectorAll('.item')].forEach((c, i) => c.classList.toggle('hl', i === sel)); list.querySelectorAll('.item')[sel]?.scrollIntoView({ block: 'nearest' }); e.preventDefault(); }
-    else if (e.key === 'Enter' && hits[sel]) { box.remove(); hits[sel].open(); }
-  } });
-  const box = h('div', { class: 'search', onClick: (e) => { if (e.target === box) box.remove(); } }, h('div', { class: 'box', role: 'dialog', 'aria-label': 'Search' }, inp, list));
-  document.body.append(box); paint(''); setTimeout(() => inp.focus(), 30);
-}
 // ---------------- sheets ----------------
 const topSheet = () => [...document.querySelectorAll('.sheet-bg, body > .search')].pop() || null;
 const sheetOpeners = new WeakMap();
@@ -581,7 +586,7 @@ function closeTopSheet() {
   bg.remove(); return true;
 }
 function shortcutsSheet() {
-  const rows = [['1 – 5', 'Your tabs, in your order'], [',', 'Settings'], ['/', 'Search your library'], ['l', 'Log something'], ['a', 'Add a title'], ['d', 'Brain dump'], ['i', 'Import'], ['r', 'Sync with Google now'], ['← →', 'move through a story'], ['Ctrl Z', 'undo the last change'], ['Esc', 'close the top sheet, the story or the search'], ['?', 'this list']];
+  const rows = [['1 – 5', 'Your tabs, in your order'], [',', 'Settings'], ['/', 'Find or add anything'], ['← ↑ ↓ →', 'move to the next title or button'], ['m', 'quick menu of the title you are on (or hold, or right click)'], ['l', 'Log something'], ['a', 'Add a title'], ['d', 'Brain dump'], ['i', 'Import'], ['r', 'Sync with Google now'], ['← →', 'move through a story'], ['Ctrl Z', 'undo the last change'], ['Esc', 'close the top sheet, the story or the search'], ['?', 'this list']];
   sheet([h('h2', {}, 'Keyboard shortcuts'), h('div', { class: 'kv keys' }, rows.flatMap(([k, v]) => [h('kbd', {}, k), h('span', {}, v)]))]);
 }
 // Back button closes the top sheet: one history entry guards all open sheets.
@@ -677,10 +682,9 @@ function customiseCard() {
   const chip = (on, label, onClick, extra = {}) => h('button', { class: `chip ${on ? 'sel' : ''}`, 'aria-pressed': on ? 'true' : 'false', onClick, ...extra }, label);
   const orderRow = (list, id, label, i, onMove, hidden, onToggle, fixed = false) => h('div', { class: 'cz-row' }, h('span', { class: 'grow' }, label), h('button', { class: 'btn sm ghost', 'aria-label': `Move ${label} up`, disabled: i === 0, onClick: () => onMove(-1) }, '↑'), h('button', { class: 'btn sm ghost', 'aria-label': `Move ${label} down`, disabled: i === list.length - 1, onClick: () => onMove(1) }, '↓'),
     fixed ? h('span', { class: 'tiny dim cz-fixed' }, 'always') : chip(!hidden, hidden ? 'Hidden' : 'Shown', onToggle));
-  const rows = c.today.rows;
   return h('div', { class: 'card cz' }, h('div', { class: 'title' }, 'Customise'), h('div', { class: 'tiny dim' }, 'Synced to all your devices.'),
-    sec('Today', 'which rows, in what order', ...rows.order.map((id, i) => orderRow(rows.order, id, CZ.ROWS.find(x => x[0] === id)[1], i, (d) => set('today', { rows: { ...rows, order: CZ.move(rows.order, id, d) } }), rows.hidden.includes(id), () => set('today', { rows: { ...rows, hidden: CZ.toggleIn(rows.hidden, id) } })))),
-    sec('Kinds', 'hide what you never log', h('div', { class: 'chips' }, ...M.KINDS.map(k => chip(!c.kinds.hidden.includes(k.id), `${k.emoji} ${k.name}`, () => { const nx = CZ.toggleIn(c.kinds.hidden, k.id); if (nx.length >= M.KINDS.length) return toast('Keep at least one kind'); set('kinds', { hidden: nx }); }))), h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, 'Hidden kinds stay in your data; they just leave the screens and the picks.')),
+    sec('Today', 'its blocks: order, open or folded, add your lists', homeEditor()),
+    sec('Kinds', 'hide what you never log', h('div', { class: 'chips' }, ...M.KINDS.map(k => chip(!c.kinds.hidden.includes(k.id), `${k.art} ${k.name}`, () => { const nx = CZ.toggleIn(c.kinds.hidden, k.id); if (nx.length >= M.KINDS.length) return toast('Keep at least one kind'); set('kinds', { hidden: nx }); }))), h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, 'Hidden kinds stay in your data; they just leave the screens and the picks.')),
     sec('Look', 'accent, stickers, motion, covers',
       h('div', { class: 'tiny dim' }, 'Accent colour'), h('div', { class: 'cz-accents', role: 'radiogroup', 'aria-label': 'Accent colour' }, CZ.ACCENTS.map(([id, l, hex]) => h('button', { class: `cz-acc ${c.look.accent === id ? 'sel' : ''}`, role: 'radio', 'aria-checked': String(c.look.accent === id), style: { '--c': hex }, onClick: () => set('look', { accent: id }) }, h('i'), l))),
       h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Stickers (tilted covers, tape, halftone)'), chip(c.look.stickers, c.look.stickers ? 'On' : 'Off', () => set('look', { stickers: !c.look.stickers }))),
@@ -688,7 +692,7 @@ function customiseCard() {
       h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Real covers (off: generated stickers only)'), chip(c.look.covers, c.look.covers ? 'On' : 'Off', () => set('look', { covers: !c.look.covers })))),
     sec('Tabs', 'order, hide, start tab', ...c.tabs.order.map((id, i) => orderRow(c.tabs.order, id, CZ.TABS.find(t => t[0] === id)[1], i, (d) => set('tabs', { order: CZ.move(c.tabs.order, id, d) }), c.tabs.hidden.includes(id), () => set('tabs', { hidden: CZ.toggleIn(c.tabs.hidden, id) }), id === 'today')),
       h('div', { class: 'cz-row' }, h('span', { class: 'grow small' }, 'Open on'), h('select', { 'aria-label': 'Open on', onChange: (e) => set('start', e.target.value) }, CZ.TABS.filter(([id]) => !c.tabs.hidden.includes(id)).map(([id, l]) => h('option', { value: id, selected: c.start === id }, l))))),
-    h('button', { class: 'btn sm ghost', style: { marginTop: '8px' }, onClick: () => { const before = S(); store.update(s => ({ ...s, settings: { ...s.settings, custom: {} } })); toast('Customise back to the defaults', '', { action: { label: 'Undo', run: () => undoTo(before) } }); } }, 'Reset Customise'));
+    h('button', { class: 'btn sm ghost', style: { marginTop: '8px' }, onClick: () => { const before = S(); store.update(s => ({ ...s, settings: { ...s.settings, custom: {}, home: null, cards: null } })); toast('Customise back to the defaults', '', { action: { label: 'Undo', run: () => undoTo(before) } }); } }, 'Reset Customise'));
 }
 function uiPicker() {
   const u = getUi(), opt = (id, name, note) => h('button', { class: `ui-opt ${u.ui === id ? 'sel' : ''}`, 'aria-pressed': u.ui === id ? 'true' : 'false', onClick: () => setUi({ ui: id }) }, h('span', { class: `ui-thumb ui-${id}` }, h('i'), h('i'), h('b', {}, 'Aa')), h('b', {}, name), h('small', {}, note));
@@ -710,7 +714,7 @@ function relayCard() {
       h('ol', { class: 'small steps' },
         h('li', {}, 'Get a Steam Web API key at ', h('a', { href: 'https://steamcommunity.com/dev/apikey', target: '_blank', rel: 'noopener' }, 'steamcommunity.com/dev/apikey'), ' (domain: anything, e.g. sudachi). Skip if you only want MyAnimeList.'),
         h('li', {}, 'Open ', h('a', { href: 'https://script.google.com/home/projects/create', target: '_blank', rel: 'noopener' }, 'script.google.com › New project'), ', delete what is there and paste the relay script (button below).'),
-        h('li', {}, 'Project settings (⚙) › Script properties › Add: STEAM_KEY = your key.'),
+        h('li', {}, 'Project settings (the cog) › Script properties › Add: STEAM_KEY = your key.'),
         h('li', {}, 'Deploy › New deployment › Web app. Execute as: Me. Who has access: Anyone. Authorise it.'),
         h('li', {}, 'Copy the Web app URL (ends in /exec) into the box below and tap Test.'),
         h('li', {}, 'In Steam › Profile › Edit › Privacy: My profile and Game details → Public.')),
@@ -718,8 +722,8 @@ function relayCard() {
     h('div', { class: 'field' }, h('label', {}, 'Relay address'), url),
     h('div', { class: 'grid2' }, h('div', { class: 'field' }, h('label', {}, 'Steam profile'), sid), h('div', { class: 'field' }, h('label', {}, 'MyAnimeList username'), mal)),
     h('div', { class: 'row wrap' }, h('button', { class: 'btn sm primary', onClick: () => save(true) }, 'Save & test'),
-      s.meta?.relay && s.meta?.steam?.id ? h('button', { class: 'btn sm', onClick: async (e) => { e.target.disabled = true; try { await IU.steamSync(sid.value.trim()); } catch (err) { toast(err.message, 'err'); } e.target.disabled = false; } }, '🎮 Sync Steam now') : null,
-      s.meta?.relay && s.meta?.mal?.user ? h('button', { class: 'btn sm', onClick: () => IU.importSheet('mal') }, '🍥 Import MyAnimeList') : null),
+      s.meta?.relay && s.meta?.steam?.id ? h('button', { class: 'btn sm', onClick: async (e) => { e.target.disabled = true; try { await IU.steamSync(sid.value.trim()); } catch (err) { toast(err.message, 'err'); } e.target.disabled = false; } }, '⟦game⟧ Sync Steam now') : null,
+      s.meta?.relay && s.meta?.mal?.user ? h('button', { class: 'btn sm', onClick: () => IU.importSheet('mal') }, '⟦anime⟧ Import MyAnimeList') : null),
     st?.at ? h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, `Steam last synced ${new Date(st.at).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · then every 6 hours while MyLibrary syncs.`) : null);
 }
 function goalsCard() {
@@ -728,7 +732,7 @@ function goalsCard() {
     h('input', { type: 'number', min: '0', max: '5000', class: 'num', value: g[kind] || '', placeholder: '–', 'aria-label': `${label}: goal for ${y}`, onChange: (e) => store.update(x => M.setGoal(x, kind, +e.target.value)) }),
     aims.length ? h('select', { class: 'filter', 'aria-label': `${label}: Citrus aim`, onChange: (e) => store.update(x => M.setGoal(x, kind, g[kind] || 0, e.target.value)) }, h('option', { value: '' }, 'no aim'), ...aims.map(a => h('option', { value: a.id, selected: links[kind] === a.id }, a.title.slice(0, 40)))) : null);
   return h('div', { class: 'card' }, h('div', { class: 'title' }, `Goals for ${y}`), h('div', { class: 'tiny dim' }, 'How many to finish this year. A goal can link to an aim in Citrus Plan (Citrus shows the progress there).'),
-    row('all', '✦ Anything'), ...M.KINDS.map(k => row(k.id, `${k.emoji} ${k.name}`)));
+    row('all', '⟦all⟧ Anything'), ...M.KINDS.map(k => row(k.id, `${k.art} ${k.name}`)));
 }
 /** The cloud in plain words: is everything safe, where, and what happens next. */
 const ago = (t) => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString('en-GB'); };
@@ -752,7 +756,7 @@ function cloudCard() {
       row(G.isSignedIn() ? !(rt.lastProblems || []).length : null, 'On your Drive', G.isSignedIn() ? `${G.ownTagged() ? 'MyLibrary’s folder found by its tag' : 'MyLibrary’s folder'} · 17 small files, only the changed ones are sent` : 'not connected'),
       row(G.isSignedIn() ? true : null, 'Backups', G.isSignedIn() ? 'one a day on Drive (the last 14), and one before every big change' : 'download one below'),
       row(true, 'Two devices at once', 'changes merge title by title; nothing is overwritten')),
-    h('div', { class: 'row wrap', style: { marginTop: '10px' } }, G.isSignedIn() ? h('button', { class: 'btn sm primary', onClick: () => refreshAll(true) }, '↻ Save & check now') : h('button', { class: 'btn primary', onClick: () => signIn() }, G.wasSignedIn() ? 'Reconnect Google' : 'Sign in with Google'), G.isSignedIn() ? h('button', { class: 'btn sm', onClick: backupsSheet }, '⟲ Backups') : null, h('button', { class: 'btn sm', onClick: downloadBackup }, '⬇ Download a copy')));
+    h('div', { class: 'row wrap', style: { marginTop: '10px' } }, G.isSignedIn() ? h('button', { class: 'btn sm primary', onClick: () => refreshAll(true) }, '⟦again⟧ Save & check now') : h('button', { class: 'btn primary', onClick: () => signIn() }, G.wasSignedIn() ? 'Reconnect Google' : 'Sign in with Google'), G.isSignedIn() ? h('button', { class: 'btn sm', onClick: backupsSheet }, '⟦back⟧ Backups') : null, h('button', { class: 'btn sm', onClick: downloadBackup }, '⟦save⟧ Download a copy')));
 }
 function diagnosticsCard() {
   const s = S(), n = (f) => Object.values(s.media || {}).filter(f).length, conv = T.convertAll(s).sites;
@@ -766,7 +770,7 @@ function diagnosticsCard() {
     ['Retry', rt.nextRetry ? `next try at ${new Date(rt.nextRetry).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} (${rt.fails} in a row)` : 'none waiting'],
     ['Last Google error', G.stats.lastError ? `${G.stats.lastError} (${new Date(G.stats.lastErrorAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })})` : 'none'],
     ['Unsaved to Drive', rt.saveDirty ? 'yes — saves on the next sync' : 'no'],
-    ['This device', `${store.persistence.ok ? 'saved' : '⚠ ' + store.persistence.lastError} · ${Math.round(store.persistence.bytes / 1024)} KB${rt.storagePersisted ? ' · protected from clean-up' : ''}`],
+    ['This device', `${store.persistence.ok ? 'saved' : '! ' + store.persistence.lastError} · ${Math.round(store.persistence.bytes / 1024)} KB${rt.storagePersisted ? ' · protected from clean-up' : ''}`],
     ['Sync issues', (rt.lastProblems || []).length ? rt.lastProblems.join(' · ') : 'none'],
     ['Shifts from Opus', R.has() ? `you: ${R.meName() || 'not picked in Opus'} · to ${R.coverEnd() ? fmtDate(R.coverEnd()) : '?'} · published ${R.updatedAt() ? new Date(R.updatedAt()).toLocaleString('en-GB') : '?'}` : (rt.hub.shiftsError || 'not read yet')],
     ['Aims from Citrus Plan', rt.hub.goals ? `${rt.hub.goals.aims.length} aims${rt.hub.goalsError ? ` · ${rt.hub.goalsError}` : ''}` : (rt.hub.goalsError || 'not read yet')],
@@ -788,8 +792,8 @@ function renderMore() {
     h('div', { class: 'small muted' }, 'Drive keeps MyLibrary in step on all your devices and with your other apps (My Apps › hub › sudachi), brings your shifts from Opus for the picks, and your aims from Citrus Plan.'),
     h('div', { class: 'row wrap', style: { marginTop: '8px' } },
       signed ? h('button', { class: 'btn', onClick: () => { G.signOut(); saveWatch(null); render(); } }, 'Sign out') : h('button', { class: 'btn primary', onClick: () => signIn(cid.value.trim()) }, G.wasSignedIn() ? 'Reconnect Google' : 'Sign in with Google'),
-      signed ? h('button', { class: 'btn', onClick: () => refreshAll(true) }, '↻ Sync now') : null,
-      signed ? h('button', { class: 'btn', onClick: backupsSheet }, '⟲ Daily backups') : null, signed ? h('button', { class: 'btn', onClick: repairSheet }, '🩺 Check Drive') : null),
+      signed ? h('button', { class: 'btn', onClick: () => refreshAll(true) }, '⟦again⟧ Sync now') : null,
+      signed ? h('button', { class: 'btn', onClick: backupsSheet }, '⟦back⟧ Daily backups') : null, signed ? h('button', { class: 'btn', onClick: repairSheet }, '⟦repair⟧ Check Drive') : null),
     signed ? h('div', { class: 'small muted', style: { marginTop: '8px' } }, `${s.google.email || 'signed in'}${s.google.lastSync ? ` · last sync ${new Date(s.google.lastSync).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : ''}`) : null,
     h('details', { class: 'adv' }, h('summary', { class: 'small' }, 'Advanced'), h('div', { class: 'field' }, h('label', {}, 'OAuth client ID (the one Google Cloud client all your apps share)'), cid, h('div', { class: 'tiny dim' }, 'Only the client ID, never the secret. This site must be in the client’s "Authorised JavaScript origins".')),
       h('button', { class: 'btn sm', onClick: async () => { store.update(x => ({ ...x, settings: { ...x.settings, clientId: cid.value.trim() } }), { remote: false }); try { await G.init(cid.value.trim()); toast('Saved', 'ok'); } catch (e) { toast(e.message, 'err'); } } }, 'Save ID'),
@@ -797,16 +801,16 @@ function renderMore() {
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Your apps'),
     h('div', { class: 'small muted' }, 'MyLibrary owns all your media: titles, statuses, tiers, progress, the backlog and your yearly goals. It writes hub/sudachi/status.json (what Citrus shows: this week’s counts, what you are on, one pick for today; titles only, never your notes). It reads Opus’s shifts and the aims in Citrus Plan, and never writes into another app’s files.'),
     R.has() ? null : h('div', { class: 'small', style: { marginTop: '6px' } }, rt.hub.shiftsError ? `Shifts: ${rt.hub.shiftsError}. The picks treat every day as unknown until then.` : 'Shifts: sign in to read them from Opus.'),
-    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('a', { class: 'btn sm', href: `${CITRUS_URL}?from=sudachi`, target: '_blank', rel: 'noopener' }, '🍊 Open Citrus'), h('a', { class: 'btn sm', href: `${MANDARIN_URL}?from=sudachi`, target: '_blank', rel: 'noopener' }, '🗓️ Open Opus'), signed ? h('button', { class: 'btn sm', onClick: () => publish().then(() => toast('Published', 'ok')).catch(e => toast(e.message, 'err')) }, 'Publish now') : null)));
+    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('a', { class: 'btn sm', href: `${CITRUS_URL}?from=sudachi`, target: '_blank', rel: 'noopener' }, '⟦citrus⟧ Open Citrus'), h('a', { class: 'btn sm', href: `${MANDARIN_URL}?from=sudachi`, target: '_blank', rel: 'noopener' }, '⟦days⟧ Open Opus'), signed ? h('button', { class: 'btn sm', onClick: () => publish().then(() => toast('Published', 'ok')).catch(e => toast(e.message, 'err')) }, 'Publish now') : null)));
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Backup and data'),
     h('div', { class: 'row wrap' },
-      h('button', { class: 'btn', onClick: () => IU.importSheet() }, '⇣ Import lists'),
-      CZ.custom(s).look.covers ? h('button', { class: 'btn', title: 'Look for covers for every title without one', onClick: () => { const n = CV.needing(S()).length; if (!n) return toast('Every title has a cover (or was tried this month)'); ctx.findCovers(); toast(`Looking for ${n} cover${n === 1 ? '' : 's'} in the background`, 'ok'); } }, '🖼 Find covers') : null,
-      M.needsEnglish(s).length ? h('button', { class: 'btn', onClick: () => IU.englishOffer() }, `🌐 English titles (${M.needsEnglish(s).length})`) : null,
-      h('button', { class: 'btn', onClick: downloadBackup }, '⬇ Backup'),
-      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A MyLibrary backup, or a Citrus backup to bring the Library over', onClick: () => inp.click() }, '⬆ Restore')); })(),
+      h('button', { class: 'btn', onClick: () => IU.importSheet() }, '⟦load⟧ Import lists'),
+      CZ.custom(s).look.covers ? h('button', { class: 'btn', title: 'Look for covers for every title without one', onClick: () => { const n = CV.needing(S()).length; if (!n) return toast('Every title has a cover (or was tried this month)'); ctx.findCovers(); toast(`Looking for ${n} cover${n === 1 ? '' : 's'} in the background`, 'ok'); } }, '⟦picture⟧ Find covers') : null,
+      M.needsEnglish(s).length ? h('button', { class: 'btn', onClick: () => IU.englishOffer() }, `⟦globe⟧ English titles (${M.needsEnglish(s).length})`) : null,
+      h('button', { class: 'btn', onClick: downloadBackup }, '⟦save⟧ Backup'),
+      (() => { const inp = h('input', { type: 'file', accept: '.json,application/json', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); } catch { return toast(`${f.name} is not a backup file (it isn’t JSON)`, 'err'); } if (MIG.looksLikeCitrus(j)) { migrationOffered = false; offerMigration(j, f.name); return; } restoreSheet(j, { source: f.name }); } }); return h('span', {}, inp, h('button', { class: 'btn', title: 'A MyLibrary backup, or a Citrus backup to bring the Library over', onClick: () => inp.click() }, 'Restore')); })(),
       preRestore() ? h('button', { class: 'btn', onClick: undoRestore }, '↶ Undo restore') : null,
-      signed ? h('button', { class: 'btn', onClick: migrateNow }, '🍊 Bring the Library over from Citrus') : null,
+      signed ? h('button', { class: 'btn', onClick: migrateNow }, '⟦citrus⟧ Bring the Library over from Citrus') : null,
       h('button', { class: 'btn danger', onClick: eraseSheet }, 'Erase this device…')),
     h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, `MyLibrary ${VERSION} · your library lives in this browser and your own Google Drive.`)));
   out.push(diagnosticsCard());
@@ -819,7 +823,7 @@ function eraseSheet() {
   const { close } = sheet([h('h2', {}, 'Erase MyLibrary on this device?'),
     h('p', { class: 'small' }, `This removes MyLibrary's data from this browser only: your library, settings and the interface choice (${ownKeys().length} saved items).`),
     h('p', { class: 'small muted' }, signed ? 'Your Google Drive copy is not touched. If you sign in again here, the next sync brings everything back from Drive.' : 'You are not using Google sync, so nothing else holds a copy: download a backup first if you may want it back.'),
-    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: downloadBackup }, '⬇ Backup first'), h('button', { class: 'btn danger grow', onClick: () => { for (const k of ownKeys()) try { localStorage.removeItem(k); } catch {} close(); location.reload(); } }, 'Erase this device'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
+    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn', onClick: downloadBackup }, '⟦save⟧ Backup first'), h('button', { class: 'btn danger grow', onClick: () => { for (const k of ownKeys()) try { localStorage.removeItem(k); } catch {} close(); location.reload(); } }, 'Erase this device'), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);
 }
 
 window.__sudachi = { refreshAll, publish, saveStateNow, pullState, store, G, R, rt, VERSION, HUB, M, T, IU };   // for the console and the tests

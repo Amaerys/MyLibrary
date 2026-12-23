@@ -8,7 +8,7 @@
 <body><pre id="log" role="log"></pre>
 <script type="module">
 const q = new URLSearchParams(location.search), ref = /^[\w.-]{3,64}$/.test(q.get('ref') || '') ? q.get('ref') : 'main', log = document.getElementById('log');
-const base = `https://cdn.jsdelivr.net/gh/Amaerys/MyLibrary@${ref}/`, short = q.get('short') === '1', say = (t) => { if (!short || !/^✓/.test(t)) log.textContent += t + '\n'; };
+const base = `https://cdn.jsdelivr.net/gh/Amaerys/MyLibrary@${ref}/`, short = q.get('short') === '1', say = (t) => { if (!short || !/^(\[[^\]]*\] )?✓/.test(t)) log.textContent += t + '\n'; };
 const views = (q.get('view') || '').split(','), sizes = (q.get('size') || `${q.get('w') || 390}x${q.get('h') || 800}`).split(',').map(x => x.split('x').map(Number)), frames = sizes.flatMap(([w, h]) => views.map(view => {
   const f = document.createElement('iframe'); f.title = `MyLibrary ${view} ${w}x${h}`; f.sandbox = 'allow-scripts allow-forms allow-modals allow-downloads allow-popups'; f.width = w || 390; f.height = h || 800; log.before(f); return { f, view, name: views.length * sizes.length > 1 ? `[${view || 'app'} ${w}] ` : '' }; }));
 addEventListener('message', (e) => { const x = frames.find(x => x.f.contentWindow === e.source); if (x && typeof e.data?.lab === 'string') say(short || !/^✓/.test(e.data.lab) ? x.name + e.data.lab : e.data.lab); });

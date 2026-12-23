@@ -57,7 +57,7 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T19:30:00+03:00', 'sudac
   let s = await state0(p); check(s.media.s1.status === 'done' && s.media.s1.score === 9 && s.media.s1.flags.comfort && s.media.s1.startedAt === '2026-11-10', 'finished with A+ and ♥, start date kept');
   await sheetCheck(() => p.click('#btnLog'), 'the + menu');
   await p.click('#btnLog'); await sleep(250); await sheetCheck(() => p.click('.sheet .pm-opt:has-text("Log")'), 'log sheet from the + menu');
-  await p.click('#btnLog'); await sleep(250); await sheetCheck(() => p.click('.sheet .pm-opt:has-text("Add a title")'), 'add sheet from the + menu');
+  await p.click('#btnLog'); await sleep(250); await p.click('.sheet .pm-opt:has-text("Add a title")'); await sleep(300); check(await p.locator('body > .search').count() === 1, 'one box to add, from the + menu'); await p.click('.search .sr-x'); await sleep(200);
   // Library
   await tab('library');
   await p.fill('#view-library .lib-search', 'test film'); await sleep(300);
@@ -93,7 +93,7 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T19:30:00+03:00', 'sudac
   await p.click('#view-review .seg button:has-text("Years")'); await sleep(300); await clean(p, '#view-review', 'year review'); await p.screenshot({ path: `${shots}/${w}-${ui}-review-year.png`, fullPage: true });
   // search
   await p.keyboard.press('/'); await sleep(200); await p.keyboard.type('classic'); await sleep(200);
-  check((await p.locator('.search .item').count()) === 1, 'search finds a title'); await p.keyboard.press('Enter'); await sleep(400); check(await p.locator('.sheet .it-title').count() === 1, 'Enter opens it'); await p.keyboard.press('Escape'); await sleep(300);
+  check((await p.locator('.search .sr-mine .item').count()) === 1, 'search finds a title'); await p.keyboard.press('Enter'); await sleep(400); check(await p.locator('.sheet .it-title').count() === 1, 'Enter opens it'); await p.keyboard.press('Escape'); await sleep(300);
   // import sheet
   await sheetCheck(() => p.keyboard.press('i'), 'import sheet');
   check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''}`);

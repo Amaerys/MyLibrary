@@ -72,13 +72,18 @@ function fit(m, day, base, source) {
   if (m.flags?.comfort) sc += day.comfort;
   return sc;
 }
+// What you feel like, by genre. A title without genres is neither one nor the other: it stays, behind those that fit.
+export const MOODS = [['light', 'Light', /comedy|slice of life|family|animation|romance|music|parody|feel.?good|humou?r|sitcom/i], ['cosy', 'Cosy', /slice of life|family|romance|iyashikei|animation|fantasy|music|nature|classics?|comfort|farming|simulation/i], ['deep', 'Deep', /drama|psychological|philosoph|literary|histor|biograph|classics?|documentary|war|politic|memoir/i], ['dark', 'Dark', /horror|thriller|crime|mystery|psychological|noir|dystop|supernatural|gothic|suspense/i], ['fast', 'Exciting', /action|adventure|thriller|sci-?fi|science fiction|sports?|shounen|shooter|fighting|war|racing|heist/i]];
+export const TIMES = [[20, '20 min'], [45, '45 min'], [90, '1½ h'], [180, '3 h']];
+const moodFit = (m, mood) => { const r = MOODS.find(x => x[0] === mood)?.[2]; if (!r) return 0; if (mood === 'cosy' && m.flags?.comfort) return 2; const g = m.genres || []; return !g.length ? -0.5 : g.some(x => r.test(x)) ? 2 : -3; };
 /** The picks for a day, best first: [{id, kind, title, why, minutes, label, source}] */
-export function picksFor(s, date = new Date(), { n = 6, kinds = null } = {}) {
-  const day = dayFor(date), seen = new Set(), out = [], ok = (m) => !kinds || kinds.includes(m.kind);
-  const push = (m, sc, source, reason) => { if (!ok(m) || seen.has(m.id) || !Number.isFinite(sc)) return; seen.add(m.id); const st = sitting(m, day.min); out.push({ id: m.id, kind: m.kind, title: M.shown(m), why: reason, minutes: st.minutes, label: st.label, units: st.units, source, sc }); };
+export function picksFor(s, date = new Date(), { n = 6, kinds = null, min = 0, mood = '', skip = [] } = {}) {
+  const usual = dayFor(date), day = min ? { ...usual, min, size: min <= 30 ? 'short' : min <= 75 ? 'episode' : min >= 150 ? 'long' : 'any', nightsAhead: min >= 150 ? 0 : usual.nightsAhead, late: false, why: `For about ${min < 60 ? `${min} minutes` : fmtDur(min)}` } : usual;
+  const seen = new Set(skip), out = [], ok = (m) => !kinds || kinds.includes(m.kind);
+  const push = (m, sc, source, reason) => { if (!ok(m) || seen.has(m.id) || !Number.isFinite(sc)) return; if (mood) { const f = moodFit(m, mood); if (f <= -3) return; sc += f; } seen.add(m.id); const st = sitting(m, day.min); out.push({ id: m.id, kind: m.kind, title: M.shown(m), why: reason, minutes: st.minutes, label: st.label, units: st.units, source, sc }); };
   const cont = M.nowPlaying(s), last = (m) => M.lastActivity(m) || '';
   for (const m of cont) { const recent = last(m) >= keyOf(addDays(date, -7)) ? 0.8 : 0; push(m, fit(m, day, 2 + recent, 'continue'), 'continue', m.progress || m.minutes || (m.log || []).length ? `${day.why}. Carry on with it.` : `${day.why}. On your shelf, not started yet.`); }
-  if (day.comfort > 0.5) for (const m of Object.values(s.media || {}).filter(m => m.status === 'done' && (m.flags?.comfort || m.flags?.rewatch) && m.score >= 7.5)) push(m, fit(m, day, 1 + day.comfort, 'comfort'), 'comfort', `${day.why}: a comfort ${M.kindOf(m.kind).one} (${tierText(m.score)})`);
+  if (day.comfort > 0.5 || mood === 'cosy') for (const m of Object.values(s.media || {}).filter(m => m.status === 'done' && (m.flags?.comfort || m.flags?.rewatch) && m.score >= 7.5)) push(m, fit(m, day, 1 + day.comfort, 'comfort'), 'comfort', `${day.why}: a comfort ${M.kindOf(m.kind).one} (${tierText(m.score)})`);
   for (const r of M.rankPlanned(s, kinds, 60).filter(r => r.media.triage !== 'someday' && !(r.media.src === 'steam' && !r.media.triage))) push(r.media, fit(r.media, day, 1 + Math.max(-1, Math.min(2, r.score)), 'backlog'), 'backlog', `${day.why}. ${r.reason}.`);
   return { day, picks: out.sort((a, b) => b.sc - a.sc).slice(0, n).map(({ sc, ...p }) => p) };
 }

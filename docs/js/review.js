@@ -46,7 +46,7 @@ export function review(s, key, now = new Date()) {
 export function story(r) {
   const sl = [], plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
   sl.push({ id: 'open', kicker: r.kind === 'year' ? 'Your year on the shelf' : 'Your month on the shelf', big: r.label, sub: r.n ? `${plural(r.n, 'thing')} finished. Let’s go.` : 'A quiet one. Here’s what happened anyway.', tone: 'pink' });
-  if (r.n) sl.push({ id: 'count', kicker: 'You finished', big: String(r.n), sub: r.prevN ? `${r.n >= r.prevN ? '▲' : '▼'} ${Math.abs(r.n - r.prevN)} vs ${periodOf(r.prev).label}` : r.byKind.map(x => `${x.n} ${x.kind.name.toLowerCase()}`).join(' · '), items: r.byKind.map(x => `${x.kind.emoji} ${x.n} ${x.n === 1 ? x.kind.one : x.kind.name.toLowerCase()}`), tone: 'lime' });
+  if (r.n) sl.push({ id: 'count', kicker: 'You finished', big: String(r.n), sub: r.prevN ? `${r.n >= r.prevN ? '▲' : '▼'} ${Math.abs(r.n - r.prevN)} vs ${periodOf(r.prev).label}` : r.byKind.map(x => `${x.n} ${x.kind.name.toLowerCase()}`).join(' · '), items: r.byKind.map(x => `${x.kind.art} ${x.n} ${x.n === 1 ? x.kind.one : x.kind.name.toLowerCase()}`), tone: 'lime' });
   if (r.hours) sl.push({ id: 'hours', kicker: 'Time spent', big: `${r.hours}h`, sub: [r.w.eps && plural(r.w.eps, 'episode'), r.w.pages && `${r.w.pages.toLocaleString('en')} pages`, r.w.ch && `${r.w.ch} chapters`, r.w.gameMinutes >= 60 && `${Math.round(r.w.gameMinutes / 60)}h of games`, r.w.albums && plural(r.w.albums, 'album')].filter(Boolean).join(' · ') || 'Logged and estimated', tone: 'cyan' });
   if (r.top) sl.push({ id: 'top', kicker: r.kind === 'year' ? 'Title of the year' : 'Best of the month', big: M.shown(r.top), sub: `${tierOf(r.top.finishScore)?.id || ''} · ${M.kindOf(r.top.kind).one}${r.top.creator ? ` · ${r.top.creator}` : ''}`, items: r.best.slice(1, 5).map(m => `${tierOf(m.finishScore)?.id} ${M.shown(m)}`), tone: 'orange', cover: r.top.cover || '' });
   if (r.genres.length) sl.push({ id: 'genres', kicker: 'You leaned', big: r.genres.slice(0, 2).map(g => g[0]).join(' + '), sub: r.genres.slice(2, 5).map(g => g[0]).join(' · '), tone: 'violet' });
@@ -57,6 +57,6 @@ export function story(r) {
   if (r.again) sl.push({ id: 'again', kicker: 'Comfort calls', big: plural(r.again, 'rewatch', 'rewatches'), sub: 'and rereads, replays: worth it every time', tone: 'orange' });
   if (r.dropped.length) sl.push({ id: 'dropped', kicker: 'Left behind', big: String(r.dropped.length), sub: `dropped (${Math.round(r.abandon * 100)}% of what you ended). Life’s too short.`, items: r.dropped.slice(0, 4).map(m => M.shown(m)), tone: 'violet' });
   if (r.months) { const mx = Math.max(...r.months); if (mx > 1) sl.push({ id: 'months', kicker: 'Busiest month', big: MONTHS[r.months.indexOf(mx)], sub: `${mx} finished`, tone: 'lime', bars: r.months }); }
-  sl.push({ id: 'end', kicker: 'That’s a wrap', big: r.kind === 'year' ? `${r.label} ✦` : r.label, sub: r.kind === 'year' ? 'Save the poster and share it.' : 'See you next month.', tone: 'pink', poster: r.kind === 'year' });
+  sl.push({ id: 'end', kicker: 'That’s a wrap', big: r.kind === 'year' ? `${r.label}` : r.label, sub: r.kind === 'year' ? 'Save the poster and share it.' : 'See you next month.', tone: 'pink', poster: r.kind === 'year' });
   return sl;
 }

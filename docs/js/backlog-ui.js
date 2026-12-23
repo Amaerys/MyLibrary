@@ -5,7 +5,7 @@ import { h, toast } from './util.js';
 import * as M from './media.js';
 import * as CZ from './custom.js';
 import { ctx, S, up, undoToast, plural, keptView } from './bits.js';
-import { coverEl, kindChips, empty, sticker, tierBadge } from './ui.js';
+import { coverEl, kindChips, empty, sticker, tierBadge, moreBtn } from './ui.js';
 
 const rt = { kind: '', dump: '', dumpKind: 'movie', showSomeday: false, showNo: false, focusDump: false, more: 40 };
 const kept = keptView('sudachi.backfilters', { kind: (v) => !v || M.KINDS.some(k => k.id === v), showSomeday: (v) => typeof v === 'boolean', showNo: (v) => typeof v === 'boolean' }); Object.assign(rt, kept.start);   // as you left it, also after a refresh
@@ -14,13 +14,13 @@ const fmtH = (min) => { const x = Math.round(min / 6) / 10; return x ? `${x % 1 
 
 function dumpCard() {
   const items = M.parseDump(rt.dump, rt.dumpKind), s = S();
-  const ta = h('textarea', { class: 'dump-in', rows: rt.dump || rt.focusDump || !M.backlog(s).length ? 5 : 1, onFocus: (e) => { e.currentTarget.rows = 5; }, 'data-nodirty': '1', placeholder: rt.dump || rt.focusDump || !M.backlog(s).length ? 'One per line, any kind:\nDune (book)\nfilm: Perfect Days\n🎮 Hades\nFrieren [anime]\nThe Bear - series\nPiranesi by Susanna Clarke' : 'Type or paste titles, one per line', value: rt.dump, 'aria-label': 'Brain dump',
+  const ta = h('textarea', { class: 'dump-in', rows: rt.dump || rt.focusDump || !M.backlog(s).length ? 5 : 1, onFocus: (e) => { e.currentTarget.rows = 5; }, 'data-nodirty': '1', placeholder: rt.dump || rt.focusDump || !M.backlog(s).length ? 'One per line, any kind:\nDune (book)\nfilm: Perfect Days\ngame: Hades\nFrieren [anime]\nThe Bear - series\nPiranesi by Susanna Clarke' : 'Type or paste titles, one per line', value: rt.dump, 'aria-label': 'Brain dump',
     onInput: (e) => { rt.dump = e.target.value; ctx.refocus = '.dump-in'; ctx.render(); } });
   if (rt.focusDump) { rt.focusDump = false; setTimeout(() => { ta.focus(); ta.scrollIntoView({ block: 'center' }); }, 60); }
-  const cycle = (it) => { const ids = M.KINDS.map(k => k.id), i = ids.indexOf(it.kind); const next = ids[(i + 1) % ids.length]; const lines = rt.dump.split(/\r?\n/), idx = lines.findIndex(l => l.includes(it.title)); if (idx >= 0) lines[idx] = `${M.kindOf(next).emoji} ${it.title}${it.creator ? ` by ${it.creator}` : ''}${it.year ? ` (${it.year})` : ''}`; rt.dump = lines.join('\n'); ctx.render(); };
+  const cycle = (it) => { const ids = M.KINDS.map(k => k.id), i = ids.indexOf(it.kind); const next = ids[(i + 1) % ids.length]; const lines = rt.dump.split(/\r?\n/), idx = lines.findIndex(l => l.includes(it.title)); if (idx >= 0) lines[idx] = `${M.kindOf(next).one}: ${it.title}${it.creator ? ` by ${it.creator}` : ''}${it.year ? ` (${it.year})` : ''}`; rt.dump = lines.join('\n'); ctx.render(); };
   return h('div', { class: 'card dump' }, h('div', { class: 'row' }, sticker('Brain dump', 'pink'), null), ta,
-    !rt.dump ? null : h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('span', { class: 'tiny dim' }, 'Lines without a kind are'), h('select', { 'aria-label': 'Lines without a kind are', class: 'filter', onChange: (e) => { rt.dumpKind = e.target.value; ctx.render(); } }, ...M.KINDS.map(k => h('option', { value: k.id, selected: rt.dumpKind === k.id }, `${k.emoji} ${k.name}`)))),
-    items.length ? h('div', { class: 'dump-prev' }, ...items.slice(0, 40).map(it => { const have = M.findMedia(s, it); return h('div', { class: `dp ${have ? 'have' : ''}` }, h('button', { class: 'dp-k', type: 'button', title: 'Tap to change the kind', 'aria-label': `${it.title}: ${M.kindOf(it.kind).name}, tap to change`, onClick: () => cycle(it) }, M.kindOf(it.kind).emoji), h('span', { class: 'grow small' }, it.title, it.creator ? h('span', { class: 'dim' }, ` · ${it.creator}`) : null, it.year ? h('span', { class: 'dim' }, ` · ${it.year}`) : null), have ? h('span', { class: 'tiny dim' }, `already: ${M.statusWord(have.kind, have.status)}`) : it.guessed ? h('span', { class: 'tiny dim' }, 'guessed') : null); }),
+    !rt.dump ? null : h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('span', { class: 'tiny dim' }, 'Lines without a kind are'), h('select', { 'aria-label': 'Lines without a kind are', class: 'filter', onChange: (e) => { rt.dumpKind = e.target.value; ctx.render(); } }, ...M.KINDS.map(k => h('option', { value: k.id, selected: rt.dumpKind === k.id }, `${k.art} ${k.name}`)))),
+    items.length ? h('div', { class: 'dump-prev' }, ...items.slice(0, 40).map(it => { const have = M.findMedia(s, it); return h('div', { class: `dp ${have ? 'have' : ''}` }, h('button', { class: 'dp-k', type: 'button', title: 'Tap to change the kind', 'aria-label': `${it.title}: ${M.kindOf(it.kind).name}, tap to change`, onClick: () => cycle(it) }, M.kindOf(it.kind).art), h('span', { class: 'grow small' }, it.title, it.creator ? h('span', { class: 'dim' }, ` · ${it.creator}`) : null, it.year ? h('span', { class: 'dim' }, ` · ${it.year}`) : null), have ? h('span', { class: 'tiny dim' }, `already: ${M.statusWord(have.kind, have.status)}`) : it.guessed ? h('span', { class: 'tiny dim' }, 'guessed') : null); }),
       items.length > 40 ? h('div', { class: 'tiny dim' }, `…and ${items.length - 40} more`) : null) : null,
     !rt.dump ? null : h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn primary', disabled: !items.length, onClick: () => { const before = S(), r = M.addDump(S(), items); up(() => r.state); rt.dump = ''; ctx.cheer(); undoToast(`${plural(r.added, 'title')} to the backlog${r.already.length ? ` · ${r.already.length} already there` : ''}`, before); } }, items.length ? `Add ${plural(items.filter(i => !M.findMedia(s, i)).length, 'title')}` : 'Add'),
       rt.dump ? h('button', { class: 'btn ghost', onClick: () => { rt.dump = ''; ctx.render(); } }, 'Clear') : null));
@@ -28,7 +28,7 @@ function dumpCard() {
 /** Steam's games you own but barely played: one line here, sorted one at a time in a sheet. */
 function steamPile() {
   const n = M.toTriage(S()).length; if (!n) return null;
-  return h('button', { class: 'card steam-line', type: 'button', onClick: triageSheet }, h('span', { class: 'ny-i', 'aria-hidden': 'true' }, '🎮'), h('span', { class: 'grow' }, h('b', {}, `${plural(n, 'Steam game')} to sort`), h('span', { class: 'small muted' }, 'want to play, someday, or no')), h('span', { class: 'btn sm' }, 'Sort'));
+  return h('button', { class: 'card steam-line', type: 'button', onClick: triageSheet }, h('span', { class: 'ny-i', 'aria-hidden': 'true' }, '⟦game⟧'), h('span', { class: 'grow' }, h('b', {}, `${plural(n, 'Steam game')} to sort`), h('span', { class: 'small muted' }, 'want to play, someday, or no')), h('span', { class: 'btn sm' }, 'Sort'));
 }
 export function triageSheet() {
   const skipped = new Set(), body = h('div', { class: 'tri1' }), { close } = ctx.sheet([h('h2', {}, 'Sort your Steam games'), body]);
@@ -43,8 +43,8 @@ export function triageSheet() {
   paint();
 }
 function blRow(m, reason) {
-  return h('div', { class: 'lrow static bl' }, h('button', { class: 'bl-hit', type: 'button', onClick: () => ctx.openItem(m.id) }, coverEl(m, 'sm'), h('div', { class: 'grow' }, h('div', { class: 'lr-t' }, M.shown(m)), h('div', { class: 'lr-m' }, `${M.kindOf(m.kind).emoji} ${[reason, m.year || '', m.creator].filter(Boolean).join(' · ')}`))),
-    tierBadge(m.score, { auto: m.auto, src: m.src }), h('button', { class: 'btn sm', 'aria-label': `Start ${M.shown(m)}`, title: 'Start', onClick: () => { const b = S(); up(s => M.start(s, m.id)); undoToast(`On the shelf: ${M.shown(m)}`, b); } }, '▶'));
+  return h('div', { class: 'lrow static bl' }, h('button', { class: 'bl-hit', type: 'button', onClick: () => ctx.openItem(m.id) }, coverEl(m, 'sm'), h('div', { class: 'grow' }, h('div', { class: 'lr-t' }, M.shown(m)), h('div', { class: 'lr-m' }, `${M.kindOf(m.kind).art} ${[reason, m.year || '', m.creator].filter(Boolean).join(' · ')}`))),
+    tierBadge(m.score, { auto: m.auto, src: m.src }), h('button', { class: 'btn sm', 'aria-label': `Start ${M.shown(m)}`, title: 'Start', onClick: () => { const b = S(); up(s => M.start(s, m.id)); undoToast(`On the shelf: ${M.shown(m)}`, b); } }, '⟦play⟧'), moreBtn(m, 'lr-more'));
 }
 export function renderBacklog() {
   const s = S(), vis = CZ.visibleKinds(s), kinds = rt.kind ? [rt.kind] : vis;

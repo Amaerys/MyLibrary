@@ -25,6 +25,12 @@ for (const f of files) {
     for (const n of used) if (!ex.has(n)) bad.push(`${f}: ${m[1]}.${n} is not exported by ${m[2]}`);
   }
 }
+// No emojis in the app: signs are drawn, in icons.js, and written ⟦name⟧. (media.js still reads the emojis someone may paste; hub.js tells Citrus.)
+const signs = new Set([...fs.readFileSync(path.join(dir, 'icons.js'), 'utf8').matchAll(/(?:^  |, )([a-z]+): \[/gm)].map(m => m[1]));
+for (const f of files) fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((l, i) => {
+  if (/[\u{1F000}-\u{1FAFF}\u{FE0F}\u{23E9}-\u{23FA}\u{2600}-\u{2604}\u{2606}-\u{26FF}\u{2728}\u{2764}\u{270F}\u{25B6}\u{2B00}-\u{2BFF}]/u.test(l) && f !== 'hub.js' && !(f === 'media.js' && /KIND_WORDS|brain dump/.test(l))) bad.push(`${f}:${i + 1}: an emoji`);
+  if (f !== 'icons.js') for (const m of l.matchAll(/⟦([a-z]+)⟧/g)) if (!signs.has(m[1])) bad.push(`${f}:${i + 1}: no sign called ${m[1]}`);
+});
 // The stylesheet must close every rule: one missing } silently drops every rule after it (Zest 1.1.0, 25/11/2026).
 for (const css of fs.readdirSync(path.join(dir, '../css')).filter(f => f.endsWith('.css'))) {
   const t = fs.readFileSync(path.join(dir, '../css', css), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');

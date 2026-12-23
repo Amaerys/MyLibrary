@@ -8,13 +8,13 @@ import { ctx, S, up, field, pick, undoToast, plural } from './bits.js';
 
 const relayUrl = () => S().meta?.relay || '';
 const SOURCES = [
-  ['citrus', '🍊', 'Citrus', 'Your Library from Citrus Maxima, once'],
-  ['imdb', '🎬', 'IMDb', 'Ratings, watchlist or a dropped list (.csv)'],
-  ['goodreads', '📚', 'Goodreads', 'Library export (.csv)'],
-  ['mal', '🍥', 'MyAnimeList', 'Your public list, or the export (.xml / .xml.gz)'],
-  ['rym', '💿', 'RateYourMusic', 'Your rated albums (.csv)'],
-  ['simkl', '📺', 'Simkl', 'Shows, anime and films: the free backup (.zip)'],
-  ['steam', '🎮', 'Steam', 'Games, hours played, achievements'],
+  ['citrus', '⟦citrus⟧', 'Citrus', 'Your Library from Citrus Maxima, once'],
+  ['imdb', '⟦movie⟧', 'IMDb', 'Ratings, watchlist or a dropped list (.csv)'],
+  ['goodreads', '⟦book⟧', 'Goodreads', 'Library export (.csv)'],
+  ['mal', '⟦anime⟧', 'MyAnimeList', 'Your public list, or the export (.xml / .xml.gz)'],
+  ['rym', '⟦album⟧', 'RateYourMusic', 'Your rated albums (.csv)'],
+  ['simkl', '⟦show⟧', 'Simkl', 'Shows, anime and films: the free backup (.zip)'],
+  ['steam', '⟦game⟧', 'Steam', 'Games, hours played, achievements'],
 ];
 export function importSheet(which = '') {
   if (which) return sourceSheet(which);
@@ -45,22 +45,22 @@ function sourceSheet(id) {
   const parts = [];
   if (id === 'imdb') {
     let mode = 'done';
-    parts.push(h('h2', {}, '🎬 IMDb'), h('ol', { class: 'small steps' }, h('li', {}, 'On imdb.com open Your ratings (or your Watchlist, or a list of what you dropped).'), h('li', {}, 'Tap ⋯ › Export. IMDb emails or downloads a .csv.'), h('li', {}, 'Choose what it is below, then the file.')),
+    parts.push(h('h2', {}, '⟦movie⟧ IMDb'), h('ol', { class: 'small steps' }, h('li', {}, 'On imdb.com open Your ratings (or your Watchlist, or a list of what you dropped).'), h('li', {}, 'Tap ⋯ › Export. IMDb emails or downloads a .csv.'), h('li', {}, 'Choose what it is below, then the file.')),
       field('This file is', pick([['done', 'Rated / watched'], ['planned', 'Watchlist'], ['dropped', 'Dropped list'], ['auto', 'Mixed (rated → watched)']], mode, (v) => { mode = v; })),
       h('div', { class: 'row wrap sh-foot' }, fileBtn(CSV, 'Choose the .csv', (t, name) => { const r = M.parseExport(t, { mode }); if (r.error) return toast(r.error, 'err'); preview(r, name, { dropped: mode === 'dropped' }); })));
   } else if (id === 'goodreads') {
-    parts.push(h('h2', {}, '📚 Goodreads'), h('ol', { class: 'small steps' }, h('li', {}, 'goodreads.com › My Books › Import and export (at the bottom of the left column).'), h('li', {}, 'Export library, wait a moment, then download the .csv.')),
+    parts.push(h('h2', {}, '⟦book⟧ Goodreads'), h('ol', { class: 'small steps' }, h('li', {}, 'goodreads.com › My Books › Import and export (at the bottom of the left column).'), h('li', {}, 'Export library, wait a moment, then download the .csv.')),
       h('div', { class: 'row wrap sh-foot' }, fileBtn(CSV, 'Choose the .csv', (t, name) => { const r = M.parseExport(t); if (r.error) return toast(r.error, 'err'); preview(r, name); })));
   } else if (id === 'rym') {
-    parts.push(h('h2', {}, '💿 RateYourMusic'), h('ol', { class: 'small steps' }, h('li', {}, 'rateyourmusic.com › your profile › scroll to the bottom › Export your data.'), h('li', {}, 'Choose the .csv here. Rated albums go to Heard, the rest to the backlog.')),
+    parts.push(h('h2', {}, '⟦album⟧ RateYourMusic'), h('ol', { class: 'small steps' }, h('li', {}, 'rateyourmusic.com › your profile › scroll to the bottom › Export your data.'), h('li', {}, 'Choose the .csv here. Rated albums go to Heard, the rest to the backlog.')),
       h('div', { class: 'tiny dim' }, 'No RYM? Add albums by hand: ＋ Add › Albums looks them up on MusicBrainz, with covers.'),
       h('div', { class: 'row wrap sh-foot' }, fileBtn(CSV, 'Choose the .csv', (t, name) => { const r = M.parseExport(t); if (r.error) return toast(r.error, 'err'); preview(r, name); })));
   } else if (id === 'simkl') {
-    parts.push(h('h2', {}, '📺 Simkl'), h('ol', { class: 'small steps' }, h('li', {}, 'On simkl.com open Apps › Export › Backup (simkl.com/apps/backup).'), h('li', {}, 'Download the backup (.zip with JSON, free for everyone). Pro members can also use the .csv.'), h('li', {}, 'Choose it here, no need to unpack. Watched → finished, plan to watch → backlog, ratings become your tiers by percentile.')),
+    parts.push(h('h2', {}, '⟦show⟧ Simkl'), h('ol', { class: 'small steps' }, h('li', {}, 'On simkl.com open Apps › Export › Backup (simkl.com/apps/backup).'), h('li', {}, 'Download the backup (.zip with JSON, free for everyone). Pro members can also use the .csv.'), h('li', {}, 'Choose it here, no need to unpack. Watched → finished, plan to watch → backlog, ratings become your tiers by percentile.')),
       h('div', { class: 'row wrap sh-foot' }, simklBtn()));
   } else if (id === 'mal') {
     const user = h('input', { type: 'text', value: S().meta?.mal?.user || '', placeholder: 'Your MyAnimeList username', 'aria-label': 'MyAnimeList username', autocomplete: 'off' });
-    parts.push(h('h2', {}, '🍥 MyAnimeList'), h('div', { class: 'small muted' }, 'Straight from your list, no file needed: MyLibrary asks your relay, which reads your public anime and manga lists.'),
+    parts.push(h('h2', {}, '⟦anime⟧ MyAnimeList'), h('div', { class: 'small muted' }, 'Straight from your list, no file needed: MyLibrary asks your relay, which reads your public anime and manga lists.'),
       field('Username', user),
       relayUrl() ? h('button', { class: 'btn primary', onClick: async (e) => { const u = user.value.trim(); if (!u) return toast('Your username first', 'err'); e.target.disabled = true; e.target.textContent = 'Reading your lists…'; try { const j = await RL.mal(relayUrl(), u); up(s => M.setMeta(s, { mal: { ...(s.meta?.mal || {}), user: u, at: Date.now() } })); const r = M.parseMALList(j.mal); if (r.error) throw new Error(r.error); preview(r, `${u} on MyAnimeList`, { sync: true }); } catch (err) { toast(err.message, 'err'); e.target.disabled = false; e.target.textContent = 'Import from MyAnimeList'; } } }, 'Import from MyAnimeList')
         : h('div', { class: 'card warn small' }, 'Set up the relay first (Settings › Steam & MyAnimeList, about five minutes). Or use the export file below.', h('button', { class: 'btn sm', style: { marginLeft: '8px' }, onClick: () => ctx.go('more', 'relay') }, 'Set it up')),
@@ -69,7 +69,7 @@ function sourceSheet(id) {
   } else if (id === 'steam') {
     const who = h('input', { type: 'text', value: S().meta?.steam?.id || '', placeholder: 'SteamID64 (17 digits) or your profile’s custom name', 'aria-label': 'Steam profile', autocomplete: 'off' });
     const paste = h('textarea', { rows: 4, placeholder: 'Paste the games-list XML or GetOwnedGames JSON', 'aria-label': 'Paste from Steam' });
-    parts.push(h('h2', {}, '🎮 Steam'), h('div', { class: 'small muted' }, 'Your library, hours played, last played and achievements, through your relay. Your profile and Game details must be Public. Each sync after the first logs the time you played since, so “hours played this week” is real.'),
+    parts.push(h('h2', {}, '⟦game⟧ Steam'), h('div', { class: 'small muted' }, 'Your library, hours played, last played and achievements, through your relay. Your profile and Game details must be Public. Each sync after the first logs the time you played since, so “hours played this week” is real.'),
       field('Steam profile', who),
       relayUrl() ? h('button', { class: 'btn primary', onClick: async (e) => { e.target.disabled = true; e.target.textContent = 'Asking Steam…'; try { await steamSync(who.value.trim(), { preview: true }); } catch (err) { toast(err.message, 'err'); } e.target.disabled = false; e.target.textContent = 'Import from Steam'; } }, 'Import from Steam')
         : h('div', { class: 'card warn small' }, 'Set up the relay first (Settings › Steam & MyAnimeList).', h('button', { class: 'btn sm', style: { marginLeft: '8px' }, onClick: () => ctx.go('more', 'relay') }, 'Set it up')),
@@ -99,12 +99,12 @@ function preview(r, name, opts = {}) {
   try { sourceSheet.close?.(); } catch {}
   const sm = M.summariseImport(r.items), s = S(), already = r.items.filter(i => M.findMedia(s, i)).length;
   let sync = !!opts.sync;
-  const kinds = sm.kinds.map(([k, n]) => `${M.kindOf(k).emoji} ${n}`).join(' · ');
+  const kinds = sm.kinds.map(([k, n]) => `${M.kindOf(k).art} ${n}`).join(' · ');
   const rows = [['Rows', `${sm.n.toLocaleString('en')} (${kinds})`], ['Finished', `${sm.done}${sm.undated ? ` (${sm.undated} without a date: kept undated)` : ''}`], sm.doing && ['On the go', sm.doing], sm.planned && ['Backlog', sm.planned], sm.paused && ['On hold', sm.paused], sm.dropped && ['Dropped', sm.dropped],
     sm.rated && ['Rated', `${sm.rated}: they become tiers by percentile`], sm.from && ['Dates', `${fmtDate(fromKey(sm.from))} → ${fmtDate(fromKey(sm.to))}`], ['Already in MyLibrary', `${already} (filled in, your own tiers and statuses kept)`]].filter(Boolean);
   const { close } = ctx.sheet([h('h2', {}, `Import from ${r.source}?`), h('div', { class: 'small muted' }, name),
     h('div', { class: 'kv', style: { marginTop: '10px' } }, ...rows.flatMap(([a, b]) => [h('b', {}, a), h('span', {}, String(b))])),
-    h('div', { class: 'imp-sample' }, ...r.items.slice(0, 6).map(i => h('div', { class: 'tiny' }, `${M.kindOf(i.kind).emoji} ${i.orig && i.en ? M.composeTitle(i.orig, i.en) : i.title} · ${M.statusWord(i.kind, i.status)}${i.srcRating ? ` · ${i.srcRating}${i.srcScale === 5 ? '★' : `/${i.srcScale}`}` : ''}`))),
+    h('div', { class: 'imp-sample' }, ...r.items.slice(0, 6).map(i => h('div', { class: 'tiny' }, `${M.kindOf(i.kind).art} ${i.orig && i.en ? M.composeTitle(i.orig, i.en) : i.title} · ${M.statusWord(i.kind, i.status)}${i.srcRating ? ` · ${i.srcRating}${i.srcScale === 5 ? '★' : `/${i.srcScale}`}` : ''}`))),
     opts.steam ? h('div', { class: 'tiny dim' }, `Steam says what you own and played, not what you finished: games under ${M.LOW_PLAY / 60}h go to the Backlog pile to sort, ones played in the last two weeks onto the shelf, the rest On hold. Mark what you finished with ✓.`) : null,
     h('label', { class: 'row small', style: { marginTop: '10px' } }, h('input', { type: 'checkbox', checked: sync, onChange: (e) => { sync = e.target.checked; } }), `${r.source} decides the status of titles that came from it (your own tiers are still kept)`),
     h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); const res = applyImport(r.items, { ...opts, sync }); if (r.source === 'IMDb' && M.needsEnglish(S()).length) setTimeout(() => englishOffer(), 600); return res; } }, `Import ${sm.n.toLocaleString('en')}`), h('button', { class: 'btn ghost', onClick: () => close() }, 'Cancel'))]);

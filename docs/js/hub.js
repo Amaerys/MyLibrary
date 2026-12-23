@@ -6,6 +6,7 @@ import { keyOf, addDays } from './util.js';
 import * as M from './media.js';
 import * as P from './picks.js';
 import * as R from './roster.js';
+import * as K from './take.js';
 
 export const SITE_URL = 'https://mylibrary.citrusgrove.dev/';   // Cloudflare Pages since 09/12/2026 (was sudachi-library.github.io/Sudachi/)
 export const CONTRACT = 2;
@@ -75,6 +76,7 @@ export function buildStatus(s, now = new Date()) {
     drive: { byTag: true },   // claude/drive-layout.md: Sudachi finds its folders by tag, so Citrus may move them
     extra: {
       months: buildMonths(s, now),
+      outbox: K.report(s, base, now), opens: ['title'],   // what Citrus may send here, what came in; ?do=open&id= opens a title
       german: { today: Math.round(de.days[t] || 0), week: Math.round(deWeek), days: de.days },
       week: counts(wk), month: counts(mo),
       now: shelf.slice(0, 6).map(m => ({ kind: m.kind, title: M.shown(m), progress: m.progress || 0, total: m.total || 0 })),

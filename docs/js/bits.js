@@ -1,6 +1,7 @@
 // Small pieces every screen shares: the app context (filled in by app.js), form helpers, the tick button, confirm-twice
 // buttons, Undo, voice dictation and downloads. DOM only; the rules live in media / tiers / picks / review.
 import { h, toast, keyOf } from './util.js';
+import { withSigns } from './icons.js';
 
 /** Filled by app.js: S(), update(fn), sheet(content), render(), go(view, part), undoTo(before), cheer(el), goals(), kinds(date), hasShifts(), openItem(id), finish(id), sync() */
 export const ctx = {};
@@ -41,7 +42,7 @@ export function tick(on, label, onToggle, color = '') {
 // ════════════════════════════════════════ voice dictation (the browser's own speech input, where it has one)
 const Rec = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
 export const canDictate = () => !!Rec;
-/** A 🎙 button that types what you say into `target` (an input or textarea). Hidden where the browser has no speech input. */
+/** A ⟦mic⟧ button that types what you say into `target` (an input or textarea). Hidden where the browser has no speech input. */
 export function micButton(target, lang = 'en-GB') {
   if (!Rec) return null;
   let rec = null;
@@ -52,9 +53,9 @@ export function micButton(target, lang = 'en-GB') {
     rec.onresult = (ev) => { let txt = ''; for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) txt += ev.results[i][0].transcript; if (!txt) return;
       const v = target.value, sp = v && !/\s$/.test(v) ? ' ' : ''; target.value = v + sp + txt.trim(); target.dispatchEvent(new Event('input', { bubbles: true })); };
     rec.onerror = (ev) => { if (ev.error === 'not-allowed') toast('Allow the microphone to dictate', 'err'); };
-    rec.onend = () => { rec = null; b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); b.textContent = '🎙'; };
+    rec.onend = () => { rec = null; b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); b.replaceChildren(...withSigns('⟦mic⟧')); };
     rec.start(); b.classList.add('on'); b.setAttribute('aria-pressed', 'true'); b.textContent = '■ Stop';
-  } }, '🎙');
+  } }, '⟦mic⟧');
   new MutationObserver((_, mo) => { if (!b.isConnected) { rec?.stop(); mo.disconnect(); } }).observe(document.body, { childList: true, subtree: true });
   return b;
 }
@@ -68,4 +69,24 @@ export function keptView(key, ok) {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(key)) || {}; } catch {}
   const start = Object.fromEntries(Object.entries(ok).filter(([k, f]) => { try { return saved[k] !== undefined && f(saved[k]); } catch { return false; } }).map(([k]) => [k, saved[k]]));
   return { start, save: (o) => { try { localStorage.setItem(key, JSON.stringify(Object.fromEntries(Object.keys(ok).map(k => [k, o[k]])))); } catch {} } };
+}
+
+/** Rows you can put in order: drag by the handle (mouse or finger), or the arrows for one step. Rows carry data-id; onOrder(ids) runs once at the end.
+ *  Returns what goes in a row: [handle, up, down]. */
+export function sortable(box, onOrder) {
+  const ids = () => [...box.children].map(x => x.dataset.id).filter(Boolean), rows = () => [...box.children].filter(x => x.dataset.id);
+  const grab = (e) => {
+    const row = e.currentTarget.closest('[data-id]'), before = ids().join(); if (!row || (e.button || 0) > 0) return; e.preventDefault(); e.currentTarget.setPointerCapture?.(e.pointerId);
+    const pane = row.closest('.sheet') || document.scrollingElement; let y = e.clientY, base = e.clientY, raf = 0; row.classList.add('drag');
+    const settle = () => { const list = rows(), i = list.indexOf(row), mid = row.getBoundingClientRect(), c = mid.top + mid.height / 2, up = list[i - 1], down = list[i + 1];
+      const hop = (other, fn) => { const t = row.offsetTop; fn(); base += row.offsetTop - t; row.style.transform = `translateY(${y - base}px)`; };
+      if (up && c < up.getBoundingClientRect().top + up.offsetHeight / 2) hop(up, () => box.insertBefore(row, up)); else if (down && c > down.getBoundingClientRect().top + down.offsetHeight / 2) hop(down, () => box.insertBefore(down, row)); };
+    const edge = () => { raf = requestAnimationFrame(edge); const v = y < 110 ? -9 : y > innerHeight - 110 ? 9 : 0; if (!v) return; const t = pane.scrollTop; pane.scrollTop += v; base -= pane.scrollTop - t; row.style.transform = `translateY(${y - base}px)`; settle(); };
+    const move = (ev) => { y = ev.clientY; row.style.transform = `translateY(${y - base}px)`; settle(); }, el = e.currentTarget;
+    const end = () => { cancelAnimationFrame(raf); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end); row.classList.remove('drag'); row.style.transform = ''; if (ids().join() !== before) onOrder(ids()); };
+    el.addEventListener('pointermove', move); el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); edge();
+  };
+  const step = (d) => (e) => { const row = e.currentTarget.closest('[data-id]'), list = rows(), o = list[list.indexOf(row) + d], b = e.currentTarget; if (!o) return; d < 0 ? box.insertBefore(row, o) : box.insertBefore(o, row); b.focus({ preventScroll: true }); row.scrollIntoView({ block: 'nearest' }); onOrder(ids()); };
+  return (label) => [h('button', { type: 'button', class: 'grip', tabindex: '-1', 'aria-hidden': 'true', title: 'Drag', onPointerdown: grab }, '⠿'),
+    h('span', { class: 'ud' }, h('button', { type: 'button', 'aria-label': `Move ${label} up`, onClick: step(-1) }, '↑'), h('button', { type: 'button', 'aria-label': `Move ${label} down`, onClick: step(1) }, '↓'))];
 }

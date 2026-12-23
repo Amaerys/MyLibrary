@@ -1,4 +1,5 @@
 // Shared helpers: dates (dd/mm/yyyy), ids, DOM.
+import { withSigns, wordsOnly } from './icons.js';
 export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -36,11 +37,11 @@ export function h(tag, attrs = {}, ...children) {
     else if (k === 'html') el.innerHTML = v;
     else if (k === 'dataset') Object.assign(el.dataset, v);
     else if (k === 'value' && tag === 'textarea') el.value = v;   // a text box has no value attribute: without this a saved note opened empty
-    else el.setAttribute(k, v === true ? '' : v);
+    else el.setAttribute(k, v === true ? '' : typeof v === 'string' ? wordsOnly(v) : v);
   }
   for (const c of children.flat(Infinity)) {
     if (c === null || c === undefined || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    if (c instanceof Node) el.append(c); else if (tag === 'option' || tag === 'textarea' || tag === 'title') el.append(wordsOnly(c)); else el.append(...withSigns(c));
   }
   // a row that opens something works from the keyboard and reads as a button, like a real <button> (beta T6-01)
   if (attrs?.onClick && !/^(button|a|input|select|textarea|label|summary|option)$/i.test(tag) && !el.hasAttribute('tabindex') && /\b(clickable|dir-item|tw-row|sw-opt|np-who)\b/.test(el.className)) {
