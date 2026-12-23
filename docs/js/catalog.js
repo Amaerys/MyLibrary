@@ -2,6 +2,7 @@
 // Google Books (books). All free, no key, CORS-enabled. Ported from Citrus Maxima's media.js; scores are the S–F tiers.
 import { mediaList, norm } from './media.js';
 import { tierText } from './tiers.js';
+import { search } from './brainz.js';
 
 const rec = (o) => Object.values(o || {});
 
@@ -180,9 +181,7 @@ export async function searchAny(q, kind) {
 
 // ───────────────────────────── albums: MusicBrainz (free, CORS, no key) with covers from the Cover Art Archive
 export async function searchAlbums(q) {
-  const r = await fetch(`https://musicbrainz.org/ws/2/release-group/?query=${encodeURIComponent(q)}&type=album&limit=8&fmt=json`, { headers: { Accept: 'application/json' } });
-  if (!r.ok) throw new Error(`MusicBrainz ${r.status}`);
-  const j = await r.json();
-  return (j['release-groups'] || []).map(g => ({ kind: 'album', title: g.title, creator: (g['artist-credit'] || []).map(a => (a.name || a.artist?.name || '') + (a.joinphrase || '')).join('').trim().slice(0, 100), year: +String(g['first-release-date'] || '').slice(0, 4) || 0,
+  const j = await search('release-group', `(${q.replace(/[+\-&|!(){}[\]^"~*?:\\/]/g, ' ')}) AND primarytype:(album OR ep)`, 8);
+  return (j?.['release-groups'] || []).map(g => ({ kind: 'album', title: g.title, creator: (g['artist-credit'] || []).map(a => (a.name || a.artist?.name || '') + (a.joinphrase || '')).join('').trim().slice(0, 100), year: +String(g['first-release-date'] || '').slice(0, 4) || 0,
     cover: `https://coverartarchive.org/release-group/${g.id}/front-250`, genres: (g.tags || []).sort((a, b) => b.count - a.count).map(t => t.name).slice(0, 4), src: 'musicbrainz', extId: g.id, note: g['primary-type'] || '' }));
 }

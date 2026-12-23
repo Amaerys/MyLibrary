@@ -57,7 +57,7 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T19:30:00+03:00', 'sudac
   let s = await state0(p); check(s.media.s1.status === 'done' && s.media.s1.score === 9 && s.media.s1.flags.comfort && s.media.s1.startedAt === '2026-11-10', 'finished with A+ and ♥, start date kept');
   await sheetCheck(() => p.click('#btnLog'), 'the + menu');
   await p.click('#btnLog'); await sleep(250); await sheetCheck(() => p.click('.sheet .pm-opt:has-text("Log")'), 'log sheet from the + menu');
-  await p.click('#btnLog'); await sleep(250); await p.click('.sheet .pm-opt:has-text("Add a title")'); await sleep(300); check(await p.locator('body > .search').count() === 1, 'one box to add, from the + menu'); await p.click('.search .sr-x'); await sleep(200);
+  await p.click('#btnLog'); await sleep(250); await p.click('.sheet .pm-opt:has-text("Add a title")'); await sleep(300); check(await p.locator('body > .search').count() === 1, 'one box to add, from the + menu'); await p.click('.search .sr-x'); await sleep(400);
   // Library
   await tab('library');
   await p.fill('#view-library .lib-search', 'test film'); await sleep(300);

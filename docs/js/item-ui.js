@@ -5,6 +5,7 @@ import { withSigns } from './icons.js';
 import * as M from './media.js';
 import * as C from './catalog.js';
 import * as CV from './covers.js';
+import { heardLine } from './listens-ui.js';
 import { tierOf } from './tiers.js';
 import { ctx, S, up, field, pick, confirmBtn, undoToast } from './bits.js';
 import * as P from './picks.js';
@@ -102,7 +103,7 @@ export function openItem(id) {
       m.kind === 'book' && m.status !== 'done' && m.status !== 'dropped' ? clubCard(m, set) : null,
       m.status === 'planned' ? h('div', { class: 'card' }, h('div', { class: 'title' }, 'In the backlog'), pick([['want', 'Want to'], ['someday', 'Someday'], ['no', 'Not for me']], m.triage, (t) => set({ triage: t }))) : null,
       h('div', { class: 'card' }, h('div', { class: 'kv' },
-        ...[['Status', M.statusWord(m.kind, m.status)], m.startedAt && ['Started', dmy(m.startedAt)], m.finishedAt && ['Finished', `${dmy(m.finishedAt)}${m.startedAt && m.finishedAt >= m.startedAt ? ` · took ${Math.round((fromKey(m.finishedAt) - fromKey(m.startedAt)) / 86400000) + 1} days` : ''}`],
+        ...[['Status', M.statusWord(m.kind, m.status)], m.kind === 'album' && heardLine(m.id) && ['Played', heardLine(m.id)], m.startedAt && ['Started', dmy(m.startedAt)], m.finishedAt && ['Finished', `${dmy(m.finishedAt)}${m.startedAt && m.finishedAt >= m.startedAt ? ` · took ${Math.round((fromKey(m.finishedAt) - fromKey(m.startedAt)) / 86400000) + 1} days` : ''}`],
           m.droppedAt && m.status === 'dropped' && ['Dropped', dmy(m.droppedAt)], plays.length > 1 && ['Finishes', plays.map(p => `${p.d ? dmy(p.d) : 'undated'}${p.score ? ` ${tierOf(p.score)?.id}` : ''}`).join(' · ')],
           M.minutesOf(m) && ['Time', `≈ ${fmtDur(M.minutesOf(m))}`], m.genres?.length && ['Genres', m.genres.join(', ')], m.pub && ['Public rating', `${m.pub}/10`], m.kind === 'game' && m.length && ['Length', `≈ ${m.length} h`],
           ['Added from', `${M.SRC_NAME[m.src] || m.src}${m.extId ? ` · ${m.extId}` : ''}`]].filter(Boolean).flatMap(([a, b]) => [h('b', {}, a), h('span', {}, String(b))]))),

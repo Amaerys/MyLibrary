@@ -10,7 +10,7 @@ import { posterCard, listRow, kindChips, empty, sticker, underOf, coverEl } from
 import { listSheet, manySheet } from './quick.js';
 
 const VIEW_KEY = 'sudachi.libview';
-const SORTS = [['recent', 'Recent'], ['score', 'Tier'], ['title', 'A–Z'], ['year', 'Year'], ['added', 'Added'], ['time', 'Time spent'], ['short', 'Shortest first'], ['done', 'Nearly finished'], ['pub', 'Public rating'], ['random', 'Shuffled']];
+const SORTS = [['recent', 'Recent'], ['score', 'Tier'], ['title', 'A–Z'], ['year', 'Year'], ['added', 'Added'], ['time', 'Time spent'], ['short', 'Shortest first'], ['done', 'Nearly finished'], ['pub', 'Public rating'], ['plays', 'Most played'], ['random', 'Shuffled']];
 const FLAGS = [['', 'Any'], ['comfort', '⟦heart⟧ Comfort'], ['rewatch', '⟦again⟧ Again-able'], ['recommend', '⟦yes⟧ Would recommend'], ['german', '⟦de⟧ In German']];
 const has = (list) => (v) => list.some(([x]) => x === v), CLEAR = { genre: '', min: 0, year: '', flag: '' }, ALL = { ...CLEAR, kind: '', status: '', q: '', sort: 'recent', rev: false, group: '', list: '' };
 // your filters and sorting stay as you left them, also after a refresh; the search words only until the app is closed

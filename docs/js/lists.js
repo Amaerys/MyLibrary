@@ -2,6 +2,7 @@
 // Both are kept as records of their own (`lists`, `views`), so they merge between devices like titles do. Pure (no DOM).
 import { uid } from './util.js';
 import * as M from './media.js';
+import { heardMap } from './listens.js';
 import { TIERS, tierOf } from './tiers.js';
 
 const rec = (o) => Object.values(o || {}).filter(x => x && x.id && x.title), byAge = (a, b) => (a.createdAt || 0) - (b.createdAt || 0);
@@ -41,7 +42,7 @@ export function viewItems(s, id, kinds = null) {
 /** Titles for a set of filters; with a list, only that list's, in its own order when sort is 'mine'. */
 export function pickOut(s, f, kinds = null) {
   const pool = (f.list ? listItems(s, f.list) : Object.values(s.media || {})).filter(m => (!kinds || kinds.includes(m.kind)) && (!f.kind || m.kind === f.kind));
-  const out = M.filterShelf(pool, f); return f.rev ? out.reverse() : out;
+  const out = M.filterShelf(pool, f.sort === 'plays' ? { ...f, heard: heardMap(s) } : f); return f.rev ? out.reverse() : out;
 }
 
 // ── groups

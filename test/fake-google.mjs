@@ -59,6 +59,8 @@ export function createFakeGoogle({ email = 'tester@example.com' } = {}) {
     const req = route.request(); const url = new URL(req.url()); const method = req.method();
     const short = `${method} ${url.pathname.replace('/drive/v3', 'drive').replace('/upload/drive/v3', 'upload').replace('/calendar/v3', 'cal')}`;
     if (faults.offline) { log.push(short + ' ✗offline'); return route.abort('internetdisconnected'); }
+    // signing in is a full page: Google's screen, yes, and back to the app with a key for an hour
+    if (url.hostname === 'accounts.google.com' && url.searchParams.get('response_type') === 'token' && url.searchParams.get('prompt') !== 'none') { const q = url.searchParams; return route.fulfill({ status: 302, headers: { location: `${q.get('redirect_uri')}#${new URLSearchParams({ access_token: 'fake-token', expires_in: '3599', token_type: 'Bearer', state: q.get('state'), scope: q.get('scope') })}` } }); }
     if (url.hostname === 'accounts.google.com') return route.fulfill({ status: 200, contentType: 'text/javascript', body: gisStub(faults.gisFail) });
     const auth = req.headers()['authorization'] || '';
     if (!auth.startsWith('Bearer ')) { log.push(short + ' 401(no token)'); return json(route, 401, { error: { message: 'no token' } }); }

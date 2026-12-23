@@ -6,12 +6,13 @@
 // only a real "nothing found" waits 30 days. The item sheet can show every candidate to pick from.
 import { keyOf, addDays, fromKey } from './util.js';
 import { norm } from './media.js';
+import { search } from './brainz.js';
 
 const year = (m) => m.year ? ` ${m.year}` : '';
 const plainTitle = (m) => (m.orig || m.title).replace(/\s*\([^)]*\)\s*$/, '');
 
 // ── the catalogues, each at its own pace and with its own rest when it does not answer
-const PACE = { anilist: 2100, kitsu: 350, tenrai: 600, musicbrainz: 1100, openlibrary: 400, googlebooks: 700, wikipedia: 250 };   // ms between two questions: what each asks for, or a polite guess
+const PACE = { anilist: 2100, kitsu: 350, tenrai: 600, openlibrary: 400, googlebooks: 700, wikipedia: 250 };   // ms between two questions: what each asks for, or a polite guess
 const REST = 10 * 60000, down = {}, turn = {};
 export const isDown = (src) => (down[src] || 0) > Date.now();
 /** For tests, and after the network came back. */
@@ -95,7 +96,7 @@ async function books(m) {
 }
 async function albums(m) {
   const q = `releasegroup:"${plainTitle(m).replace(/"/g, '')}"${m.creator ? ` AND artist:"${m.creator.replace(/"/g, '')}"` : ''}`;
-  const d = await ask('musicbrainz', `https://musicbrainz.org/ws/2/release-group/?query=${encodeURIComponent(q)}&limit=4&fmt=json`, { headers: { Accept: 'application/json' } });
+  const d = await search('release-group', q, 4);
   return (d?.['release-groups'] || []).map(g => ({ url: `https://coverartarchive.org/release-group/${g.id}/front-250`, from: 'Cover Art Archive' }));
 }
 const WORD = { movie: 'film', show: 'TV series', game: 'video game', anime: 'anime', manga: 'manga', book: 'novel', album: 'album' };

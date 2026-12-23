@@ -3,7 +3,8 @@
   // Workers Builds deploys this repo on every push to main (no build command; deploy command: npx wrangler deploy).
   "name": "mylibrary",
   "compatibility_date": "2026-12-15",
-  "assets": { "directory": "./docs" },
+  "main": "worker/index.js",   // answers /api/ only: plays from ListenBrainz, albums from MusicBrainz
+  "assets": { "directory": "./docs", "binding": "ASSETS" },
   "workers_dev": false,
   // The first deploy puts the app at its own address, so nothing has to be added by hand in the dashboard.
   "routes": [{ "pattern": "mylibrary.citrusgrove.dev", "custom_domain": true }]

@@ -24,12 +24,12 @@ console.log('filters stay after a refresh');
 const time = '2026-12-28T21:15:00+03:00';
 {
   const { p, ctx, errors } = await page(browser, { width: 412, height: 900, time, seed }); await net(p); await p.goto(`${url}#library`); await sleep(700);
-  await p.click('.lib-st button:has-text("Finished")'); await p.click('.kchips .kc:has-text("Anime")'); await p.selectOption('select[aria-label=Sort]', 'title');
-  await p.evaluate(() => { document.querySelector('.lib-filters').open = true; }); await p.selectOption('select[aria-label="Tier at least"]', { index: 4 }); await sleep(200);
+  await p.click('.lib-st button:has-text("Finished")'); await p.click('.kchips .kc:has-text("Anime")'); await p.click('.lib-more'); await p.selectOption('select[aria-label=Sort]', 'title');
+  await p.selectOption('select[aria-label="Tier at least"]', { index: 4 }); await sleep(200);
   const look = () => p.evaluate(() => ({ st: document.querySelector('.lib-st .active').textContent, kind: document.querySelector('.kchips .on').textContent, sort: document.querySelector('select[aria-label=Sort]').value, tier: document.querySelector('select[aria-label="Tier at least"]').value, n: document.querySelectorAll('.wall .pc').length }));
-  const a = await look(); await p.reload(); await sleep(700); const b = await look();
+  const a = await look(); await p.reload(); await sleep(700); if (!(await p.locator('.lib-panel').count())) await p.click('.lib-more'); const b = await look();
   check(/Finished/.test(b.st) && /Anime/.test(b.kind) && b.sort === 'title' && b.tier !== '0' && JSON.stringify(a) === JSON.stringify(b), `kind, status, sorting and filters are as they were left: ${b.st}, ${b.sort}`);
-  await p.evaluate(() => localStorage.setItem('sudachi.libfilters', '{"sort":"nonsense","min":99,"kind":"x"}')); await p.reload(); await sleep(600); const c = await look(); check(c.sort === 'recent' && c.tier === '0', 'a value that no longer exists falls back to the start');
+  await p.evaluate(() => localStorage.setItem('sudachi.libfilters', '{"sort":"nonsense","min":99,"kind":"x"}')); await p.reload(); await sleep(600); if (!(await p.locator('.lib-panel').count())) await p.click('.lib-more'); const c = await look(); check(c.sort === 'recent' && c.tier === '0', 'a value that no longer exists falls back to the start');
   await p.click('.lib-st button:has-text("Finished")'); await p.click('.kchips .kc:has-text("Anime")'); await sleep(200);
   console.log('covers, with AniList and Kitsu down');
   const order = await p.evaluate(() => [...document.querySelectorAll('.wall .pc-t')].map(x => x.textContent)), top = await p.evaluate(() => [...document.querySelectorAll('.wall .cover[data-cv]')].slice(0, 6).map(x => x.dataset.cv));

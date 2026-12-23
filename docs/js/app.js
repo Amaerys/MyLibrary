@@ -34,10 +34,11 @@ import { watchKeys } from './nav.js';
 import { ctx, undoStep, undoToast } from './bits.js';
 import { coverEl, showCovers, bareOnPage } from './ui.js';
 import * as CV from './covers.js';
+import { listenCard, listenDue, syncListens } from './listens-ui.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.16.1';
+export const VERSION = '1.17.0';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -126,6 +127,8 @@ async function boot() {
   setInterval(() => { if (document.visibilityState === 'visible' && G.isSignedIn() && rt.online && Date.now() - (S().google.lastSync || 0) > 5 * 60000) refreshAll(false); }, 60000);
   renderSync();
   coversSoon(3000);
+  // your plays: a moment after opening and whenever you come back, at most every half hour
+  const listenSoon = () => setTimeout(() => { if (listenDue() && rt.online && document.visibilityState === 'visible') syncListens(); }, 6000); listenSoon(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') listenSoon(); });
   watchIdle();
 }
 /** Idle power budget (Mephisto 13.10.0): after 20 s without a touch, key or scroll, or while the tab is hidden, every decorative
@@ -134,7 +137,8 @@ function watchIdle() {
   const root = document.documentElement; let t = 0;
   const idle = () => { root.dataset.idle = '1'; };
   const wake = () => { if (root.dataset.idle) delete root.dataset.idle; clearTimeout(t); t = setTimeout(idle, 20000); };
-  for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'scroll', 'touchstart', 'focusin']) window.addEventListener(ev, wake, { passive: true, capture: true });
+  for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'focusin']) window.addEventListener(ev, wake, { passive: true, capture: true });
+  window.addEventListener('scroll', (e) => { if (e.target === document) wake(); }, { passive: true, capture: true });   // the page only: rows also place themselves, and that is nobody's touch
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { clearTimeout(t); idle(); } else wake(); });
   wake();
 }
@@ -793,7 +797,7 @@ function diagnosticsCard() {
 }
 function renderMore() {
   const s = S(), signed = G.isSignedIn();
-  const out = [h('h1', {}, 'Settings'), cloudCard(), h('div', { class: 'card' }, uiPicker()), customiseCard(), relayCard(), goalsCard()];
+  const out = [h('h1', {}, 'Settings'), cloudCard(), h('div', { class: 'card' }, uiPicker()), customiseCard(), listenCard(), relayCard(), goalsCard()];
   const cid = h('input', { type: 'text', value: s.settings.clientId, placeholder: '1234567890-xxxx.apps.googleusercontent.com', spellcheck: false, 'aria-label': 'OAuth client ID' });
   out.push(h('div', { class: 'card' }, h('div', { class: 'title' }, 'Google'),
     h('div', { class: 'small muted' }, 'Drive keeps MyLibrary in step on all your devices and with your other apps (My Apps › hub › sudachi), brings your shifts from Opus for the picks, and your aims from Citrus Plan.'),
