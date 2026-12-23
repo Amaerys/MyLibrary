@@ -161,7 +161,7 @@ nav.tabs button.active { color: var(--orange); }
   nav.tabs button { flex: 0 0 auto; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 10px 12px; border-radius: 10px; font-size: 14px; width: 100%; }
   nav.tabs button.active { background: var(--orange-soft); }
   nav.tabs button svg { width: 20px; height: 20px; }
-  nav.tabs::before { content: "MyLibrary"; position: absolute; top: 26px; left: 24px; font-weight: 800; font-size: 18px; letter-spacing: -.02em; color: var(--text); }
+  .rail-brand { content: "MyLibrary"; position: absolute; top: 26px; left: 24px; font-weight: 800; font-size: 18px; letter-spacing: -.02em; color: var(--text); }
   nav.tabs::after { content: "1–5 tabs · / search · l log · d dump · ? all shortcuts"; position: absolute; bottom: 18px; left: 24px; right: 12px; color: var(--dim); font-size: 11.5px; line-height: 1.4; }
   .topbar .brand { display: none; }
   .sheet { border-radius: 20px; max-width: 640px; margin-bottom: 4vh; }
@@ -1147,8 +1147,8 @@ details.card > summary b::after { content: " ▾"; color: var(--dim); }
 [data-ui="sudachi"] nav.tabs { background: color-mix(in srgb, #0b0a14 88%, transparent); border-top: 2px solid #000; }
 [data-ui="sudachi"] nav.tabs button.active { color: var(--acc); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--acc) 60%, transparent)); }
 [data-ui="zine"] nav.tabs { background: #fffdf6; border-top: 2px solid #16121f; } [data-ui="zine"] nav.tabs button.active { color: var(--pink); }
-@media (min-width: 900px) { [data-ui="sudachi"] nav.tabs { border-right: 2px solid #000; background: rgba(7, 6, 13, .9); } [data-ui="sudachi"] nav.tabs::before { font-family: var(--display); font-size: 24px; background: linear-gradient(92deg, #b8f03c, #21d4fd 45%, #ff2e88 80%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  [data-ui="zine"] nav.tabs { border-right: 2px solid #16121f; } [data-ui="zine"] nav.tabs::before { font-family: var(--marker); font-size: 24px; color: var(--pink); } }
+@media (min-width: 900px) { [data-ui="sudachi"] nav.tabs { border-right: 2px solid #000; background: rgba(7, 6, 13, .9); } [data-ui="sudachi"] .rail-brand { font-family: var(--display); font-size: 24px; background: linear-gradient(92deg, #b8f03c, #21d4fd 45%, #ff2e88 80%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  [data-ui="zine"] nav.tabs { border-right: 2px solid #16121f; } [data-ui="zine"] .rail-brand { font-family: var(--marker); font-size: 24px; color: var(--pink); } }
 :is([data-ui="sudachi"], [data-ui="zine"]) .sheet { border: 2px solid #000; }
 [data-ui="sudachi"] .sheet { background: linear-gradient(180deg, #1c1833, #120f20 40%); box-shadow: 0 -10px 40px rgba(183, 33, 255, .25); }
 @media (min-width: 900px) { :is([data-ui="sudachi"], [data-ui="zine"]) .sheet { box-shadow: 8px 8px 0 #000; } }
@@ -1244,8 +1244,7 @@ nav.tabs button.active::after { content: ""; position: absolute; bottom: 4px; le
 /* nothing under 12 px */
 .tiny { font-size: 12px; }
 /* the wheel beside the name on the desktop rail */
-.rail-mark { display: none; }
-@media (min-width: 900px) { nav.tabs .rail-mark { display: block; position: absolute; top: 24px; left: 22px; width: 28px; height: 28px; } nav.tabs::before { left: 58px !important; } :is([data-ui="sudachi"], [data-ui="zine"]) nav.tabs .rail-mark { filter: drop-shadow(2px 2px 0 #000); } body:has(.topbar .sync.busy) nav.tabs .rail-mark .disc { animation: sd-play 1.2s linear infinite; } }
+@media (min-width: 900px) {   :is([data-ui="sudachi"], [data-ui="zine"]) .rail-brand .mark { filter: drop-shadow(2px 2px 0 #000); } body:has(.topbar .sync.busy) .rail-brand .mark .disc { animation: sd-play 1.2s linear infinite; } }
 /* idle power budget: decorative motion stops 20 s after the last touch or while hidden (app.js watchIdle) */
 :root[data-idle] *:not(.disc):not(.sync), :root[data-idle] *:not(.disc):not(.sync)::before, :root[data-idle] *:not(.disc):not(.sync)::after { animation-play-state: paused !important; }
 
@@ -1287,7 +1286,7 @@ nav.tabs button.active::after { content: ""; position: absolute; bottom: 4px; le
 .topbar .brand .mark { width: 30px; height: 30px; border-radius: 8px; }
 .mark .disc { transform-box: view-box; transform-origin: 70px 60px; }
 :is([data-ui="sudachi"], [data-ui="zine"]) .topbar .brand .mark { filter: none; box-shadow: 2px 2px 0 #000; }
-@media (min-width: 900px) { nav.tabs .rail-mark { width: 30px; height: 30px; top: 22px; border-radius: 8px; } nav.tabs::before { left: 62px !important; } }
+@media (min-width: 900px) {   }
 .view h1:not(.sr-only)::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 14' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' x2='1'%3E%3Cstop offset='0' stop-color='%23cdf2b0'/%3E%3Cstop offset='.5' stop-color='%234fae2a'/%3E%3Cstop offset='1' stop-color='%23cdf2b0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M1 2.5 C 50 10, 150 10, 199 2.5 C 152 15.5, 48 15.5, 1 2.5 Z' fill='url(%23g)'/%3E%3Cpath d='M24 7.2 C 70 11.4, 130 11.4, 176 7.2' fill='none' stroke='%23f4fdee' stroke-width='1.2' stroke-linecap='round' opacity='.85' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); filter: drop-shadow(0 1px 1px rgba(40, 110, 20, .2)); }
 
 /* ───────── 1.9.0: the first screen, the tidy-up, German, the book club ───────── */
@@ -1398,10 +1397,25 @@ nav.tabs button.active::after { content: ""; position: absolute; bottom: 4px; le
 .kc .sg, .btn .sg { font-size: 1.1em; } .ny-i .sg { font-size: 16px; } .btn.on .sg .t, .kc.on .sg .t { fill-opacity: .75; } .emo .sg { font-size: 23px; } .cv-emoji .sg { font-size: 1.15em; }
 /* the button at the top (quiet.js, showTop): signed out, a pill with the word stands where the round arrow was. The same in every Citrus app */
 #btnReconnect { min-height: 44px; padding: 0 14px; font-size: 14px; flex: none; white-space: nowrap; } #btnReconnect[hidden], #btnRefresh[hidden] { display: none; } #btnReconnect:disabled { opacity: .75; }
-@media (max-width: 408px) { header:has(#btnReconnect:not([hidden])) .brand, .topbar:has(#btnReconnect:not([hidden])) .brand { font-size: 0; gap: 0; } }   /* a narrow phone: the pill needs the room, the mark stays */
 @media (min-width: 700px) { .sr-kinds { flex-wrap: wrap; overflow: visible; } }
 .chz .lr-t, .chz .lr-m { display: block; } .chz input { width: 22px; height: 22px; flex: none; accent-color: var(--acc); }
 /* the pictures in the Seventies print (js/seventies.js): fuller shapes, so a little larger than the line signs; brighter dark inks on dark looks */
 .sg.pr { width: 1.45em; height: 1.45em; vertical-align: -.36em; } .sg.pr svg { stroke: none; } .ny-i .sg.pr { font-size: 15px; } .btn .sg.pr:is([data-sg=play], [data-sg=pause]) { --art-o: currentColor; } .emo .sg.pr { font-size: 22px; } .cv-emoji .sg.pr { font-size: 1.25em; }
 :root:not([data-ui="paper"]):not([data-ui="zine"]) { --art-n: #8f4a39; --art-m: #b9415d; --art-b: #c25a38; --art-d: #64945f; --art-t: #4d9f94; }
 #bootMsg { padding: 24px 16px; text-align: center; color: var(--muted); }
+
+/* the same brand at the side on a wide screen: the rules above, once written for a drawn-in name, now style a real one */
+.rail-brand { display: none; }
+@media (min-width: 900px) { .rail-brand.rail-brand.rail-brand { position: fixed; z-index: 31; display: flex; align-items: center; gap: 10px; padding: 0; left: 22px; top: 22px; } .rail-brand .mark { width: 30px; height: 30px; flex: none; overflow: visible; border-radius: 8px; } }
+
+/* signed out on a narrow phone: the grey dot makes room (Sign in says the same), so the name stays and can be pressed */
+@media (max-width: 408px) { .topbar:has(#btnReconnect:not([hidden])) .sync, .topbar:has(#btnReconnect:not([hidden])) .page-title { display: none; } .topbar:has(#btnReconnect:not([hidden])) #btnReconnect { padding-inline: 4px; } .topbar:has(#btnReconnect:not([hidden])) { gap: 2px; padding-inline: 12px 6px; } .topbar:has(#btnReconnect:not([hidden])) .brand { gap: 7px; font-size: 16px; } .topbar:has(#btnReconnect:not([hidden])) .btn.icon { width: 38px; min-width: 38px; } }
+
+:root { --lp-ring: var(--text); }   /* the name is painted by its background, so currentColor would be clear */
+
+/* The moving logo (js/logoplay.js) and the way home: two buttons in the brand. Each is 44px high to press, and the bar stays as high as it was. */
+button[data-lp][data-lp][data-lp][data-lp] { all: unset; position: relative; display: inline-flex; align-items: center; flex: none; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+button[data-lp][data-lp][data-lp]::after { content: ""; position: absolute; inset: auto; top: 50%; left: -5px; right: -7px; height: 44px; transform: translateY(-50%); }
+button[data-lp="logo"][data-lp][data-lp]::after { left: -12px; right: -4px; }
+button[data-lp][data-lp][data-lp][data-lp]:focus-visible { outline: 2px solid var(--lp-ring, currentColor); outline-offset: 4px; border-radius: 6px; }
+html[data-lp-on] [data-lp="logo"] svg { opacity: 0 !important; }
