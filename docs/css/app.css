@@ -1306,7 +1306,7 @@ nav.tabs button.active::after { content: ""; position: absolute; bottom: 4px; le
 .sheet .lrow.static .lr-t { white-space: normal; }
 .tidy { display: grid; gap: 2px; margin-top: 8px; } .tidy-r { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 6px 4px; border-bottom: 1px solid var(--line); text-align: left; width: 100%; } .tidy-r .grow { display: grid; gap: 2px; min-width: 0; } .tidy-r b { font-size: 15px; overflow-wrap: anywhere; }
 .tidy-c { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--muted); flex: none; display: grid; place-items: center; font-style: normal; } .tidy-r.on .tidy-c { background: var(--acc); border-color: var(--acc); } .tidy-r.on .tidy-c::after { content: "✓"; color: var(--acc-ink); font-weight: 900; font-size: 16px; }
-.tidy-foot { position: sticky; bottom: 0; padding: 10px 0; background: var(--card); z-index: 2; }
+.tidy-foot { position: sticky; bottom: 0; padding: 10px 0; box-shadow: 0 40px 0 var(--card); background: var(--card); z-index: 2; }
 @media (pointer: coarse) {
   .btn.sm, .flag, .kc, .seg button, .pc-acts .btn, select, select.filter, .chip.sel, button.chip, .cz-acc, input:not([type=checkbox]):not([type=radio]), .tierpick button { min-height: 44px; } .btn.sm, .lib-tools .seg button, .ui-size button { min-width: 44px; }
   .sheet-x { width: 44px; height: 44px; } main summary, .sheet summary { min-height: 44px; display: flex; align-items: center; gap: 8px; }
@@ -1314,3 +1314,4 @@ nav.tabs button.active::after { content: ""; position: absolute; bottom: 4px; le
 .club summary { min-height: 32px; cursor: pointer; } .club input[type=date] { max-width: 190px; min-height: 44px; }
 @media (max-width: 599px) { .lib-head .btn.right { display: none; } nav.tabs button { font-size: 12px; } .sh-foot .btn { white-space: normal; } }   /* the + in the top bar adds from everywhere */
 .rv-stats small, .ui-opt small, .cv-opt small, .lk small, .src small { font-size: 12px; }
+:root[data-ui="zine"] .stk.t-pink { background: #ff5fa2; } :root[data-ui="zine"] .stk.t-cyan { background: #35d3f5; }

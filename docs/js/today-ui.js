@@ -31,8 +31,7 @@ export function plusMenu() {
 }
 function pickCard(res) {
   const { day, picks } = res, p = picks[rt.pickAt % Math.max(1, picks.length)];
-  const chip = h('span', { class: `daychip d-${day.kind}` }, day.label);
-  if (!p) return h('div', { class: 'card hero pick' }, h('div', { class: 'row' }, chip), h('div', { class: 'big' }, 'Nothing to pick yet'), h('div', { class: 'small muted' }, 'Add a few things to your backlog or the shelf, and MyLibrary will choose one for your day.'));
+  if (!p) return h('div', { class: 'card hero pick' }, h('div', { class: 'big' }, 'Nothing to pick yet'), h('div', { class: 'small muted' }, 'Add a few things to your backlog or the shelf, and MyLibrary will choose one for your day.'));
   const m = S().media[p.id];
   return h('div', { class: 'card hero pick' }, h('div', { class: 'row' }, sticker(day.kind === 'day' || new Date().getHours() >= 17 ? 'Pick for tonight' : 'Pick for today', 'pink'), M.isGerman(m) ? h('span', { class: 'chip', title: 'Counts as German study' }, '🇩🇪') : null,
     picks.length > 1 ? h('button', { class: 'btn ghost sm right pk-more', 'aria-label': 'Another pick', onClick: () => { rt.pickAt++; ctx.render(); } }, 'Another ›') : null),   // the kind of day is in the header now

@@ -1,5 +1,5 @@
 // German through what you already enjoy: the small card on free days, and a short list of good first things in German.
-// The list is fixed (no network, no AI) and picked for a doctor who likes manga, series and film; levels are our estimate.
+// The list is fixed (no network, no AI); levels are a rough estimate.
 import { h, fmtDur, keyOf } from './util.js';
 import * as M from './media.js';
 import * as P from './picks.js';
@@ -12,7 +12,7 @@ export const IDEAS = [
   { level: 'A1', kind: 'show', title: 'Nicos Weg', creator: 'Deutsche Welle', runtime: 5, why: 'Made for learners, free on DW Learn German, 5 minutes an episode' },
   { level: 'A2', kind: 'movie', title: 'Lola rennt', en: 'Run Lola Run', creator: 'Tom Tykwer', year: 1998, runtime: 81, why: 'Short, fast, little talking' },
   { level: 'B1', kind: 'manga', title: 'Monster', creator: 'Naoki Urasawa', total: 162, why: 'A surgeon in Düsseldorf. Get the German edition (Carlsen)' },
-  { level: 'B1', kind: 'show', title: 'In aller Freundschaft: Die jungen Ärzte', runtime: 48, why: 'Junior doctors on a ward: the German you will need at work' },
+  { level: 'B1', kind: 'show', title: 'In aller Freundschaft: Die jungen Ärzte', runtime: 48, why: 'Junior doctors on a ward: real hospital German' },
   { level: 'B1', kind: 'movie', title: 'Good Bye, Lenin!', creator: 'Wolfgang Becker', year: 2003, runtime: 121, why: 'Warm, funny, clear everyday German' },
   { level: 'B1', kind: 'book', title: 'Momo', creator: 'Michael Ende', why: 'A classic in simple sentences' },
   { level: 'B2', kind: 'show', title: 'Dark', year: 2017, total: 26, runtime: 50, why: 'A thriller on Netflix, slow and clear speech' },
