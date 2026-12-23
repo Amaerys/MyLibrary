@@ -36,9 +36,10 @@ import { coverEl, showCovers, bareOnPage } from './ui.js';
 import * as CV from './covers.js';
 import { listenCard, listenDue, syncListens } from './listens-ui.js';
 import { checkBackup, describeCounts } from './backup-check.js';
+import { startLogoPlay } from './logoplay.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.17.2';
+export const VERSION = '1.18.0';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -838,4 +839,5 @@ function eraseSheet() {
 }
 
 window.__sudachi = { refreshAll, publish, saveStateNow, pullState, store, G, R, rt, VERSION, HUB, M, T, IU };   // for the console and the tests
+startLogoPlay({ home: () => go('today'), atHome: () => rt.view === 'today' });   // the logo plays, the name goes home
 boot();
