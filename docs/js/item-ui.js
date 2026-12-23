@@ -197,5 +197,5 @@ export function logSheet() {
     h('div', { class: 'list' }, ...shelf.slice(0, 10).map(m => h('div', { class: 'lrow static' }, coverEl(m, 'sm'), h('div', { class: 'grow' }, h('div', { class: 'lr-t' }, M.shown(m)), h('div', { class: 'lr-m' }, progressText(m) || M.statusWord(m.kind, m.status))),
       STEPS[m.kind] ? h('button', { class: 'btn sm', onClick: (e) => { const row = e.currentTarget.closest('.lrow'), last = m.total && m.kind !== 'game' && (S().media[m.id]?.progress || 0) + STEP[m.kind] >= m.total; if (last) close(); stepOn(m.id, e.currentTarget); const now = S().media[m.id]; if (now) row.querySelector('.lr-m').textContent = progressText(now); } }, STEP_L[m.kind]) : null,
       h('button', { class: 'btn sm finish', onClick: () => { close(); finishSheet(m.id); } }, '✓')))),
-    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); addSheet({ status: 'done' }); } }, '＋ I finished something new'), h('button', { class: 'btn', onClick: () => { close(); addSheet({ status: 'doing' }); } }, '▶ Started something'))]);
+    h('div', { class: 'row wrap sh-foot' }, h('button', { class: 'btn primary grow', onClick: () => { close(); addSheet({ status: 'done' }); } }, '＋ Finished something'), h('button', { class: 'btn', onClick: () => { close(); addSheet({ status: 'doing' }); } }, '▶ Started one'))]);
 }

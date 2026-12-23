@@ -33,7 +33,7 @@ for (const [w, hgt, time, ui] of [[390, 844, '2026-11-16T19:30:00+03:00', 'sudac
   // Today
   await tab('today');
   const today = await p.locator('#view-today').innerText();
-  check(/Pick for today/.test(today) && /On the shelf/.test(today) && /This week/i.test(today), 'Today: pick, shelf, week');
+  check(/Pick for to(day|night)/.test(today) && /On the shelf/.test(today) && /This week/i.test(today), 'Today: pick, shelf, week');
   if (ui === 'sudachi') {   // idle power budget: decoration stops after 20 s without input, and wakes on a touch
     await p.clock.fastForward(21000); await sleep(100);
     const st = await p.evaluate(() => ({ idle: document.documentElement.dataset.idle, play: getComputedStyle(document.querySelector('.card.hero')).animationPlayState }));
