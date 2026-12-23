@@ -99,7 +99,7 @@ async function boot() {
   handleIncoming();
   if (!rt.handled) show(location.hash.replace('#', '') || CZ.custom(S()).start);
   window.mylibraryUp?.();   // the first screen stands: the guard in index.html can rest
-  coming.finally(() => startUpdates());   // never a restart while Google's answer is being exchanged
+  coming.finally(() => startUpdates({ used: !!rt.handled }));   // never a restart while Google's answer is being exchanged, nor one that loses a link or something shared
   const cid = S().settings.clientId;
   G.onAuthChange(() => { renderSync(); render(); if (G.isSignedIn()) restoreFromCitrus(); });
   G.renewOnTap(() => { render(); refreshAll(false); });   // the hourly token renews on your next tap (phones only allow Google's window inside a tap)

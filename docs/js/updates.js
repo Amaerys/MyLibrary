@@ -12,7 +12,9 @@ function ready() {
   if (!touched && !busy()) return go();
   if (!told) { told = true; toast('A new version of MyLibrary is ready', '', { ms: 15000, action: { label: 'Refresh', run: go } }); }
 }
-export async function startUpdates() {
+/** used: the app was opened by a link or with something shared to it. Its address is already cleaned, so a restart would lose that: only say so, or change over when the app goes away. */
+export async function startUpdates({ used = false } = {}) {
+  if (used) touched = true;
   const sw = navigator.serviceWorker; if (!sw?.addEventListener) return; const had = !!sw.controller; let last = Date.now();
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { touched = true; }, { once: true, capture: true, passive: true });
   // the new release may also be let in by the page that was just left (it says so while it goes away): then this one is the old one, and follows
