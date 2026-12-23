@@ -46,7 +46,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 
 ## 6. Known traps
 - `makeRecord` in `media.js` rebuilds a title from known fields: a new field not added there is silently lost.
-- Google may report its window closed before the token arrives. A late token must be kept (`onLateToken`); dropping it was the sign-in loop of 18/11/2026. Installed apps go to Google and back instead (`redirectMode`).
+- Never ask Google silently (`prompt=none`) from a tap: that was the sign-in that ended in nothing. Never pop up a Google window: phones lose its answer.
 - An edit made just before closing must outlive the page: that is `sudachi.dirty`, cleared only after a save lands.
 - Cloudflare redirects /index.html to /. The service worker, manifest and shortcuts use `./` only: a cached redirect breaks opening offline (`test/cloudflare.mjs`).
 - On a weak signal each file used to wait 2.5 s in turn, one import level after another, about 10 s to start. `weakUntil` in `docs/sw.js` makes the first wait the only one.
@@ -61,7 +61,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 
 ## 7. If X breaks, look at Y
 - Won't sync: Settings > Your data says why; then `refreshAllInner` in `app.js`, `loadRemoteState` in `google.js`. It retries after 30 s, 2, 5, 15 min; one tab syncs at a time (lock `sudachi-drive`).
-- Asks for Google again: since this release `quiet.js` fetches the next hour's key in a hidden frame, so a tap is only needed when that fails (the browser blocks Google's cookies in frames, or Google wants its yes again). tokens last an hour and renew on the next tap (`renewOnTap`); in an installed app a Reconnect tap goes to Google and back. While the shared Google project is in Testing mode, Google itself may end a sign-in after 7 days: not a bug here.
+- Asks for Google again: `docs/js/quiet.js`, the same file in every Citrus app (its first lines explain it). One sign-in on yuzu.citrusgrove.dev/api/google/suite counts for all the apps and renews itself; when that service is away, each app signs in alone, for an hour at a time. A tap on Sign in (the pill at the top, where the round arrow was) goes to Google and back in the same window; every failure is one plain sentence. Settings > Diagnostics shows the last sign-in event.
 - Shows an old version: was `scripts-bump.sh` run, did the Workers build pass? Then close and reopen the app.
 - White screen: a broken screen shows a card with the error; a fully white page is a module that failed to load (`node tools/check-imports.mjs`).
 - Lost titles: Settings > Daily backups (Drive), Undo restore, `sudachi.state.v1.bak`, `sudachi.state.corrupt.*`, files renamed `*.damaged-*` in the Drive folder.
@@ -69,6 +69,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - No shifts: Opus must have written `shifts.json`; `roster.js`, `sudachi.shifts`.
 
 ## Changes
+- 1.14.1 (23/12/2026): the shared Google sign-in; signed out, the button at the top says Sign in.
 - 1.14.0 (23/12/2026): the home screen is arranged by hand (order, fold, take off, extra blocks, own lists); own lists and saved views; look of the cards; quick menu on every title, holds and swipes, many titles at once; one box to find and add; how long and what mood for the pick, "not tonight"; takes progress, finished and new titles typed in Citrus; arrows and controller; drawn signs, no emojis.
 - 1.13.0 (23/12/2026): Deutsch tab (German titles by level, close to what is rated highly); Undo everywhere; Today follows the order chosen in Customise for every block; "Needs you" no longer disappears after a title is finished without a tier; tabs keep their scroll place (tap the tab again for its top); the Library search also finds genre and year; Backlog starts with titles, Steam games are sorted one at a time in a sheet.
 - 1.11.0 (23/12/2026): tap "p. 120 / 340" to type where you are; Add a title opens ready to type and remembers the kind; the shelf's buttons fit above the tabs on a phone; Enter saves; sheets stay above the keyboard; faster start on a weak signal.

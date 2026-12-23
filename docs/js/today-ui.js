@@ -194,7 +194,7 @@ function welcome() {
     h('div', { class: 'small muted' }, 'What you watch, read, play and hear, with one pick for tonight that fits around your shift.'),
     busy ? h('div', { class: 'first-busy', role: 'status' }, h('b', {}, 'Looking on your Drive…'), h('span', { class: 'small muted' }, 'If your library is there, it shows up here by itself.'))
       : signed ? h('div', { class: 'small muted', style: { marginTop: '10px' } }, 'You are signed in. There was nothing saved on your Drive yet.')
-      : [h('button', { class: 'btn primary first-go', onClick: () => ctx.signIn() }, ctx.wasSignedIn?.() ? 'Reconnect Google' : 'Sign in with Google'), h('div', { class: 'small muted first-note' }, 'Used MyLibrary before? Your titles come back. Your shifts come with it.')]),
+      : [h('button', { class: 'btn primary first-go', onClick: () => ctx.signIn() }, 'Sign in with Google'), h('div', { class: 'small muted first-note' }, 'Used MyLibrary before? Your titles come back. Your shifts come with it.')]),
   h('div', { class: 'card first' }, h('h2', {}, 'On something right now?'),
     h('div', { class: 'kchips', role: 'group', 'aria-label': 'Kind' }, ...M.KINDS.map(k => h('button', { type: 'button', class: `kc ${first.kind === k.id ? 'on' : ''}`, 'data-k': k.id, style: { '--c': k.color }, 'aria-pressed': String(first.kind === k.id), onClick: (e) => { first.kind = k.id; for (const b of e.currentTarget.parentElement.children) { const on = b.dataset.k === k.id; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); } } }, `${k.art} ${k.name}`))),
     h('div', { class: 'row first-row' }, inp, h('button', { class: 'btn', onClick: add }, 'Add'))),

@@ -100,25 +100,12 @@ const sc = await state(C.p);
 check(sc.media.afterMove && sc.media.cb1, 'a fresh device finds the moved folder by tag and has everything');
 check(await until(C.p, () => window.__sudachi.R.has()), 'and still reads Mandarin’s shifts from their new place');
 check(!g.path(['My Apps', 'hub', 'sudachi'], false), 'no My Apps/hub/sudachi is created again');
-console.log('sign-in when Google reports its window closed before answering');
+console.log('a tap goes to Google and back in the same window');
 {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', timezoneId: 'Asia/Riyadh' });
   await g.attach(ctx); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
-  await p.addInitScript(() => { window.__gisClosedFirst = true; });
-  await p.goto(url + '#more'); await sleep(800);
-  await p.click('#view-more button:has-text("Sign in with Google")');
-  check(await until(p, () => window.__sudachi.G.isSignedIn(), 6000), 'the late answer is kept: signed in');
-  check(await p.evaluate(() => window.__gisRequests) === 1, 'Google’s window opened once, not twice');
-  check(/token/.test(await p.evaluate(() => window.__sudachi.G.auth.lastEvent)), 'Diagnostics shows the last sign-in event');
-  check(!errs.length, 'no page errors');
-  await ctx.close();
-}
-console.log('installed app: the popup loses its answer, so sign-in goes to Google and back in the same window');
-{
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', timezoneId: 'Asia/Riyadh' });
-  await g.attach(ctx); const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
+  await p.route(/yuzu\.citrusgrove\.dev/, r => r.abort());   // the shared sign-in is away: the app does it alone, for an hour
   let asked = null, answer = 'token';
   await p.route(/accounts\.google\.com\/o\/oauth2\/v2\/auth/, r => {
     const q = new URL(r.request().url()).searchParams; asked = Object.fromEntries(q);
@@ -126,23 +113,17 @@ console.log('installed app: the popup loses its answer, so sign-in goes to Googl
       : answer === 'nodrive' ? `access_token=tok-x&expires_in=3599&scope=${encodeURIComponent('https://www.googleapis.com/auth/userinfo.email')}&state=${q.get('state')}` : `error=access_denied&state=${q.get('state')}`;
     return r.fulfill({ status: 302, headers: { location: `${q.get('redirect_uri')}#${back}` } });
   });
-  await p.addInitScript(() => { window.__gisLost = true; });
   await p.goto(url + '#more'); await sleep(800);
-  await p.click('#view-more button:has-text("Sign in with Google")');
-  check(await until(p, () => localStorage.getItem('sudachi.google.mode') === 'redirect', 12000), 'a popup that never answers switches this device to same-window sign-in');
-  check(/same window/.test(await p.textContent('body')), 'and says so in plain words');
-  check(!(await p.evaluate(() => window.__sudachi.G.isSignedIn())), 'not signed in yet');
   answer = 'denied';
-  const popups = await p.evaluate(() => window.__gisRequests);
   const leaving = p.waitForEvent('framenavigated');
   await p.click('#view-more button:has-text("Sign in with Google")');
   await leaving; await p.waitForLoadState('load'); await sleep(900);
-  check(popups === 1 && asked, 'the next tap goes to Google in the same window, no second popup');
-  check(!(await p.evaluate(() => window.__sudachi.G.isSignedIn())) && /cancelled/.test(await p.textContent('body')), 'cancelled at Google: not signed in, says it was cancelled');
+  check(asked && asked.prompt !== 'none', 'the tap goes to Google in the same window, never a silent question');
+  check(!(await p.evaluate(() => window.__sudachi.G.isSignedIn())) && /closed before it finished/.test(await p.textContent('body')), 'cancelled at Google: not signed in, and it says so');
   answer = 'nodrive';
   await p.click('#view-more button:has-text("Sign in with Google")');
   await p.waitForLoadState('load'); await sleep(900);
-  check(!(await p.evaluate(() => window.__sudachi.G.isSignedIn())) && /did not allow Drive/.test(await p.textContent('body')), 'Drive box unticked: not signed in, says to tick Drive');
+  check(!(await p.evaluate(() => window.__sudachi.G.isSignedIn())) && /not every box was ticked/.test(await p.textContent('body')), 'Drive box unticked: not signed in, says to tick them all');
   answer = 'token';
   await p.click('#view-more button:has-text("Sign in with Google")');
   check(await until(p, () => window.__sudachi.G.isSignedIn(), 8000), 'back from Google: signed in');
