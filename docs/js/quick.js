@@ -1,6 +1,7 @@
 // The quick menu of a title: everything you do often, one tap each, without opening its page. It opens on ⋯, on a hold, on a right
 // click, with the menu key, and with X on a controller. On a list row a swipe to the right moves the title on (start, +1), to the
 // left opens this menu. Also here: choosing lists, making a list, and doing something to many titles at once.
+import { openFix } from './feedback.js';
 import { h, toast } from './util.js';
 import * as M from './media.js';
 import * as L from './lists.js';
@@ -59,7 +60,7 @@ export function quickMenu(id, more = []) {
       m.status === 'planned' ? h('div', { class: 'qm-sec' }, pick([['want', 'Want to'], ['someday', 'Someday'], ['no', 'Not for me']], m.triage || '', (v) => change({ want: 'Want to', someday: 'Someday', no: 'Not for me' }[v], s => M.triage(s, id, v)), 'one-line')) : null,
       h('div', { class: 'qm-sec' }, flagsEl(m.flags, (f) => change('Saved', s => M.updateMedia(s, id, { flags: f }))), m.kind === 'album' ? null : germanToggle(M.isGerman(m), (v) => change(v ? 'In German' : 'Not in German', s => M.setGerman(s, id, v)))),
       h('div', { class: 'qm-sec' }, listChips([id])),
-      h('div', { class: 'row wrap sh-foot qm-foot' }, ...more.map(([i, l, run]) => act('ghost sm', `${i} ${l}`, then(run))), act('ghost sm', '⟦pen⟧ Edit', then(() => editSheet(id))), act('ghost sm', '⟦picture⟧ Cover', then(() => coverSheet(id))), h('span', { class: 'grow' }),
+      h('div', { class: 'row wrap sh-foot qm-foot' }, ...more.map(([i, l, run]) => act('ghost sm', `${i} ${l}`, then(run))), act('ghost sm', '⟦pen⟧ Edit', then(() => editSheet(id))), act('ghost sm', '⟦picture⟧ Cover', then(() => coverSheet(id))), act('ghost sm', 'Needs a fix or an idea', then(() => openFix({ kind: 'title', id, title: M.shown(m) }))), h('span', { class: 'grow' }),
         confirmBtn('Delete', () => { const b = S(); up(s => M.deleteMedia(s, id)); close(); undoToast(`Deleted ${short(m)}`, b); }, 'btn danger sm')));
   };
   paint();
@@ -84,6 +85,12 @@ export function manySheet(ids, done) {
 const HOST = '.pc, .lrow, .bd-line, .bd-next, .item, .pick';
 /** The title a press belongs to, or ''. */
 export const idOf = (t) => { const host = t.closest?.(HOST); if (!host || host.closest('.qm, .tidy, .cv-pick')) return ''; const id = host.querySelector('.cover[data-cv]')?.dataset.cv || ''; return S().media?.[id] ? id : ''; };
+/** The finger that held is still down when the menu opens. Some phones send a tap when it lifts, and that tap would press whatever stands
+ *  under it in the menu: swallow it, unless a new press started first. */
+function eatLift() {
+  const off = () => { document.removeEventListener('click', eat, true); document.removeEventListener('pointerdown', off, true); }, eat = (e) => { off(); if (e.detail) { e.preventDefault(); e.stopImmediatePropagation(); } };
+  document.addEventListener('click', eat, true); document.addEventListener('pointerdown', off, true);
+}
 export function watchHolds(menu) {
   let timer = 0, x0 = 0, y0 = 0, fired = 0, sw = null;
   const stop = () => { clearTimeout(timer); timer = 0; };
@@ -94,7 +101,7 @@ export function watchHolds(menu) {
   });
   document.addEventListener('pointerdown', (e) => {
     stop(); sw = null; if (e.pointerType === 'mouse' || !e.isPrimary) return; const id = idOf(e.target); if (!id) return;
-    x0 = e.clientX; y0 = e.clientY; const el = e.target; timer = setTimeout(() => { timer = 0; sw = null; if (el.isConnected) open(id); }, 480);
+    x0 = e.clientX; y0 = e.clientY; const el = e.target; timer = setTimeout(() => { timer = 0; sw = null; if (el.isConnected) { open(id); eatLift(); } }, 480);
     const row = e.target.closest('.lrow'); if (row && !e.target.closest('.sheet .handle')) sw = { row, id, on: false, dx: 0 };
   }, { passive: true });
   document.addEventListener('pointermove', (e) => {

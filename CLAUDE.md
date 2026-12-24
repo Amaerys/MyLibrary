@@ -14,6 +14,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - `store.js` (state, clean-up, merge), `devstore.js` (IndexedDB, two slots), `cloudparts.js` (the split on Drive), `google.js` (sign-in and Drive), `hub.js` (what Citrus reads), `migrate.js` (once, from Citrus).
 - `catalog.js`, `covers.js` (look-ups), `relay.js` (Steam and MyAnimeList through the owner's Apps Script; script text in `RELAY_SCRIPT`), `share.js` (links shared to the app).
 - `docs/sw.js`: offline copy. `test/`: made-up data in `fixture.mjs`, a pretend Google in `fake-google.mjs`.
+- `docs/js/feedback.js` (24/12/2026, shared by all the apps, the same file everywhere): "Needs a fix or an idea", the last thing in Settings and a row in the hold menus. It keeps a line (and a picture) here and sends it to the owner's own Drive, tag `citrusFeedback`; Claude reads it only when the owner asks. The apps never call Claude. Its key is `sudachi.feedback`.
 
 ## 3. Run, test, release
 - Look at it: `cd docs && python3 -m http.server 8080`, open http://localhost:8080/.

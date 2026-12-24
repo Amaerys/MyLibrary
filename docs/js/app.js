@@ -7,6 +7,7 @@ import * as store from './store.js';
 import { mergeStates } from './store.js';
 import { join as joinParts } from './cloudparts.js';
 import * as G from './google.js';
+import { createFeedback, openFix } from './feedback.js';
 import * as R from './roster.js';
 import * as D from './day.js';
 import * as M from './media.js';
@@ -42,7 +43,7 @@ import { keepTyping, holdTyping, giveBack } from './typing.js';
 import { drawSign } from './syncsign.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.19.2';
+export const VERSION = '1.20.0';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -292,10 +293,11 @@ function renderBoard() {
   try { b.replaceChildren(...BD.renderBoard(rt.view)); } catch (e) { console.warn('board', e); b.replaceChildren(); }
 }
 wide?.addEventListener?.('change', () => renderBoard());
+const fb = createFeedback({ key: 'sudachi.feedback', app: 'sudachi', name: 'MyLibrary', version: VERSION, screen: () => VIEW_NAMES[rt.view] || rt.view, signedIn: () => G.isSignedIn(), api: (u, o) => G.gfetch(u, o) });   // "Needs a fix or an idea": to his own Drive, for Claude to read when he asks
 function crashCard(e) {
-  return h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This screen hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another tab, sync, or download a backup and tell Claude what you tapped.'),
+  return h('div', { class: 'card warn' }, h('div', { class: 'title' }, 'This screen hit a problem'), h('div', { class: 'small' }, 'Your data is safe. Try another tab or sync. If it stays, send it as a fix, with what you tapped.'),
     h('div', { class: 'tiny dim', style: { marginTop: '6px' } }, String(e?.message || e).slice(0, 160)),
-    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => location.reload() }, 'Reload'), h('button', { class: 'btn sm', onClick: downloadBackup }, '⟦save⟧ Backup')));
+    h('div', { class: 'row wrap', style: { marginTop: '8px' } }, h('button', { class: 'btn sm', onClick: () => location.reload() }, 'Reload'), h('button', { class: 'btn sm', onClick: () => openFix({ kind: 'fault', id: String(e?.message || e), title: 'This screen hit a problem' }) }, 'Send it as a fix'), h('button', { class: 'btn sm', onClick: downloadBackup }, '⟦save⟧ Backup')));
 }
 
 // Interfaces: Sudachi (Cyber Pop × Pop-punk, the default) and the family's Arcade / Clean / Paper + text size, chosen per device
@@ -832,6 +834,7 @@ function renderMore() {
       h('button', { class: 'btn danger', onClick: eraseSheet }, 'Erase this device…')),
     h('div', { class: 'tiny dim', style: { marginTop: '10px' } }, `MyLibrary ${VERSION} · your library lives in this browser and your own Google Drive.`)));
   out.push(diagnosticsCard());
+  out.push(fb.row());
   return out;
 }
 function downloadBackup() { const blob = new Blob([store.exportJSON()], { type: 'application/json' }); const a = h('a', { href: URL.createObjectURL(blob), download: `mylibrary-backup-${keyOf(new Date())}.json` }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
