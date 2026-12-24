@@ -414,7 +414,8 @@ export const ownTagged = () => !!tagCache[APP];
 export async function watchedFolders(root) {
   const [me, mandarin, citrus, people] = await Promise.all([meDir(root), folderOf(root, 'mandarin'), folderOf(root, 'citrus'), folderOf(root, 'clementine')]);
   const hub = await ensurePath(P(root).hub, { create: false }).catch(() => null);
-  return { hub: hub || '', me, mandarin: mandarin || '', citrus: citrus || '', people: people || '' };
+  const claude = await folderOf(root, 'claude').catch(() => null);   // the Claude inbox: only looked up
+  return { hub: hub || '', claude: claude || '', me, mandarin: mandarin || '', citrus: citrus || '', people: people || '' };
 }
 
 /** Sudachi's small public file in its own folder: status.json (what Citrus shows). */

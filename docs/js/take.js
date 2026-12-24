@@ -35,6 +35,10 @@ const note = (s, item, r) => ({ ...s, taken: { ...(s.taken || {}), [`cx-${item.i
 export function apply(s, item, id) {
   const m = s.media?.[id]; if (!m) return { state: s, line: '' }; const d = item.data, name = M.shown(m).slice(0, 60);
   if (item.type === 'finish') return { state: note(M.finish(s, id, { date: item.date, ...(d.stars ? { score: d.stars * 2 } : {}) }), item, { s: 'done', mid: id }), line: `✓ ${name}` };
+  // a book is counted in pages: "chapter 3" says nothing about the page, so the page stays (it used to become page 3); and a line typed
+  // elsewhere never takes you back
+  const words = d.unit === 'chapter' && m.kind === 'book', back = !words && m.kind !== 'game' && m.status === 'doing' && d.to !== undefined && d.to < (m.progress || 0);
+  if (words || back) return { state: note(m.status === 'doing' ? s : m.status === 'done' ? M.again(s, id) : M.start(s, id), item, { s: 'done', mid: id }), line: words ? `${name}: chapter ${d.to ?? `+${d.by}`}. Pages stay as they are` : `${name}: stays at ${m.progress}` };
   let x = m.status === 'doing' ? s : m.status === 'done' ? M.again(s, id) : M.start(s, id);
   const r = M.logProgress(x, id, { ...(d.by !== undefined || m.kind === 'game' ? { n: d.by ?? Math.max(0, d.to - Math.round(m.minutes / 6) / 10) } : { to: d.to }), date: item.date }); x = r.state; if (r.finished) x = M.finish(x, id, { date: item.date });
   return { state: note(x, item, { s: 'done', mid: id }), line: r.finished ? `✓ ${name}` : `${name}: ${d.by !== undefined ? '+' + d.by : 'at ' + d.to}` };

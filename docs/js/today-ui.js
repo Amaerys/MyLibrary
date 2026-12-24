@@ -16,6 +16,7 @@ import { germanCard, germanWeek } from './german.js';
 import { extraBlock, blocksNow, homeSheet } from './home-ui.js';
 import * as K from './take.js';
 import * as R from './roster.js';
+import { inboxCard } from './inbox.js';
 
 const kept = keptView('sudachi.today', { open: (v) => Array.isArray(v) && v.every(x => typeof x === 'string') });
 const rt = { pickAt: 0, disc: null, discBusy: false, needAll: false, open: kept.start.open || [] };
@@ -107,7 +108,7 @@ export function needsYou(s, now = new Date()) {
     else if (p && p.left && !p.done && m.status !== 'done') out.push({ id: `club:${m.id}`, w: 400, icon: '⟦book⟧', title: `${p.more} pages of ${M.shown(m)}`, sub: `book club ${on} · ${p.left} left`, act: `+${p.more} p`, run: (e) => stepOn(m.id, e?.currentTarget, p.more) });
   }
   for (const a of K.asks(s)) out.push({ id: a.id, w: 350, icon: a.item.src ? '⟦two⟧' : '⟦citrus⟧', title: `${K.say(a.item)}?`, sub: `from ${a.item.src ? 'Sudachi' : 'Citrus'} · ${a.why.toLowerCase()}`, act: 'Choose', run: () => askSheet(a.id) });   // typed in Citrus, and not clear which title
-  for (const g of M.goalsProgress(s, now)) { const gap = Math.floor(g.expected - g.done); if (gap >= 1) { const k = g.kind === 'all' ? { name: 'titles', art: '⟦all⟧' } : M.kindOf(g.kind); out.push({ id: `goal:${g.kind}`, w: 60 + Math.min(gap, 12) * 3, icon: k.art, title: `${gap} ${gap === 1 ? (k.one || k.name).toLowerCase() : k.name.toLowerCase()} behind your goal`, sub: `${g.done} of ${g.target} this year`, act: 'Pick one', run: () => ctx.go('backlog') }); } }
+  for (const g of M.goalsProgress(s, now)) { const gap = M.behind(g); if (gap >= 1) { const k = g.kind === 'all' ? { name: 'titles', art: '⟦all⟧' } : M.kindOf(g.kind); out.push({ id: `goal:${g.kind}`, w: 60 + Math.min(gap, 12) * 3, icon: k.art, title: `${gap} ${gap === 1 ? (k.one || k.name).toLowerCase() : k.name.toLowerCase()} behind your goal`, sub: `${g.done} of ${g.target} this year`, act: 'Pick one', run: () => ctx.go('backlog') }); } }
   const since = keyOf(new Date(now.getTime() - 14 * 864e5));
   for (const m of Object.values(s.media || {})) if (m.status === 'done' && !m.score && (m.finishedAt || '') >= since) out.push({ id: `rate:${m.id}`, w: 40, icon: '★', title: `Give ${M.shown(m)} a tier`, sub: `finished ${fmtDate(fromKey(m.finishedAt))}`, act: 'Rate', run: () => ctx.openItem(m.id) });
   if (ctx.signedIn && !ctx.signedIn() && !ctx.wasSignedIn()) out.push({ id: 'cloud', w: 30, icon: '⟦cloud⟧', title: 'Only on this device', sub: 'sign in to keep a copy on your Drive', act: 'Sign in', run: () => ctx.signIn() });
@@ -162,7 +163,7 @@ function comfortRow() { const l = Object.values(S().media || {}).filter(m => m.s
 function goalsCard() {
   const g = M.goalsProgress(S(), new Date()); if (!g.length) return null;
   return h('div', { class: 'card goals' }, h('div', { class: 'title' }, `Goals for ${new Date().getFullYear()}`), ...g.map(x => { const k = x.kind === 'all' ? { name: 'Anything', art: '⟦all⟧' } : M.kindOf(x.kind), p = Math.min(100, Math.round(x.done / x.target * 100));
-    return h('div', { class: 'gl' }, h('div', { class: 'row' }, h('span', { class: 'small grow' }, `${k.art} ${k.name}`), h('b', {}, `${x.done} / ${x.target}`), h('span', { class: `tiny ${x.done >= x.expected ? 'ok' : 'dim'}` }, x.done >= x.expected ? 'on track' : `${Math.ceil(x.expected - x.done)} behind`)), h('div', { class: 'pbar' }, h('i', { style: { width: `${p}%` } }))); }));
+    return h('div', { class: 'gl' }, h('div', { class: 'row' }, h('span', { class: 'small grow' }, `${k.art} ${k.name}`), h('b', {}, `${x.done} / ${x.target}`), h('span', { class: `tiny ${M.behind(x) < 1 ? 'ok' : 'dim'}` }, M.behind(x) < 1 ? 'on track' : `${M.behind(x)} behind`)), h('div', { class: 'pbar' }, h('i', { style: { width: `${p}%` } }))); }));
 }
 /** Discover: suggestions from the catalogues (AniList for anime and manga, Open Library for books), cached for 12 hours. */
 function discoverRow() {
@@ -208,7 +209,7 @@ function backCard(s, now) {
 const foldOf = ({ id, names, els }) => h('details', { class: 'td-more', open: rt.open.includes(id) || null, onToggle: (e) => { const o = e.currentTarget.open; if (o === rt.open.includes(id)) return; rt.open = o ? [...rt.open, id] : rt.open.filter(x => x !== id); kept.save(rt); } }, h('summary', {}, h('span', {}, names.length > 1 ? 'More for today' : names[0][0].toUpperCase() + names[0].slice(1)), names.length > 1 ? h('span', { class: 'tiny dim' }, names.join(', ')) : null), ...els);
 export function renderToday() {
   const s = S(), now = new Date(), res = picksNow(9);
-  if (!Object.keys(s.media || {}).length) return [h('h1', { class: 'sr-only' }, 'Today'), ...welcome()];
+  if (!Object.keys(s.media || {}).length) return [h('h1', { class: 'sr-only' }, 'Today'), inboxCard(), ...welcome()];
   const on = (id) => CZ.home(s).some(b => b.id === id && b.st !== 'off'), safe = (id, fn) => { try { return fn(); } catch (e) { console.warn(id, e); return null; } };
   const day = res.day;
   const head = h('div', { class: 'td-head' }, h('h1', {}, 'Today'), h('div', { class: 'td-sub' }, h('span', { class: 'tt-date' }, h('b', {}, DAY_NAMES[now.getDay()]), ` ${fmtDate(now)}`), day.kind === 'unknown' && !R.has() ? null : h('span', { class: `daychip d-${day.kind}` }, day.label)));
@@ -218,5 +219,5 @@ export function renderToday() {
   const out = []; let fold = null; const close = () => { if (fold?.els.length) out.push(foldOf(fold)); fold = null; };
   for (const b of blocksNow(s)) { if (b.st === 'off') continue; const el = safe(b.id, own[b.id] || (() => extraBlock(b.id))); if (!el) continue; if (b.st === 'fold') { fold ||= { id: b.id, names: [], els: [] }; fold.names.push(b.name.toLowerCase()); fold.els.push(el); } else { close(); out.push(el); } } close();
   out.push(h('button', { class: 'btn ghost sm more-btn arrange', onClick: homeSheet }, '⇅ Arrange this page'));
-  return [head, on('nudge') && sweep ? safe('back', () => backCard(s, now)) : null, ...out];
+  return [head, inboxCard(), on('nudge') && sweep ? safe('back', () => backCard(s, now)) : null, ...out];
 }

@@ -5,6 +5,7 @@ import { h, toast, keyOf, fmtDate, fromKey } from './util.js';
 import * as M from './media.js';
 import * as RL from './relay.js';
 import * as CH from './chosen.js';
+import * as IB from './inbox.js';
 import { ctx, S, up, field, pick, undoToast, plural } from './bits.js';
 
 const relayUrl = () => S().meta?.relay || '';
@@ -21,8 +22,13 @@ const SOURCES = [
 export function importSheet(which = '') {
   if (which) return sourceSheet(which);
   const { close } = ctx.sheet([h('h2', {}, 'Import'), h('div', { class: 'small muted' }, 'Bring your lists in. Nothing is saved until you see what it will do, and every import can be undone. Ratings from other sites become your tiers by percentile (Settings › Your scale).'),
-    h('div', { class: 'srcs' }, ...SOURCES.map(([id, e, name, sub]) => h('button', { class: 'src', onClick: () => { close(); if (id === 'citrus') ctx.migrateNow(); else if (id === 'chosen') chosenFile(); else sourceSheet(id); } }, h('span', { class: 'src-e' }, e), h('b', {}, name), h('small', {}, sub))))]);
+    h('div', { class: 'srcs' }, ...SOURCES.map(([id, e, name, sub]) => h('button', { class: 'src', onClick: () => { close(); if (id === 'citrus') ctx.migrateNow(); else if (id === 'chosen') chosenFile(); else sourceSheet(id); } }, h('span', { class: 'src-e' }, e), h('b', {}, name), h('small', {}, sub)))), IB.inboxButton('btn', () => close())]);
 }
+/** Picks from Claude (inbox.js). A title you had already only learns who recommended it. */
+export const inboxPart = {
+  look(f, s, mark) { const r = CH.readChosen(f); return r.error ? null : { title: r.title, ready: r.items.filter(i => IB.isNew(mark, i.id, CH.fateOf(s, i))), ask: [], names: 0 }; },
+  put(s, ready, f) { const ids = new Set(ready.map(i => i.id)); return CH.addChosen(s, CH.readChosen(f).items.filter(i => ids.has(i.id) || CH.fateOf(s, i) === 'here')).state; }, see: (f) => chosenSheet(f),
+};
 /** One file of chosen titles: every title with a tick, then in together, with Undo. */
 function chosenFile() { const inp = h('input', { type: 'file', style: { display: 'none' }, onChange: async (e) => { const f = e.target.files[0]; inp.remove(); if (f) chosenSheet(await f.text()); } }); document.body.append(inp); inp.click(); }
 export function chosenSheet(raw) {

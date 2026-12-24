@@ -77,23 +77,24 @@ export const shown = (m) => m.orig && m.en ? composeTitle(m.orig, m.en) : m.titl
 
 /** What an import changes on an existing record. Your own score/status are never overwritten unless the record has none (or you ask for sync). */
 function importPatch(cur, f, opts) {
-  const patch = {};
+  // you are on it once more and the list still says finished, from the first time: your second round stays as it is
+  const patch = {}, again = cur.status === 'doing' && f.status === 'done' && !!cur.plays?.length && !(f.finishedAt && cur.startedAt && f.finishedAt > cur.startedAt);
   if (opts.sync && cur.src === f.src && IMPORTED.has(cur.src) && f.status) {   // the file is the source of truth for what came from it
-    if (cur.status !== f.status && !(cur.status === 'done' && f.status === 'doing' && cur.plays?.length)) patch.status = f.status;
-    if (f.status === 'done' && (cur.finishedAt || '') !== (f.finishedAt || '') && f.finishedAt) patch.finishedAt = f.finishedAt;
+    if (cur.status !== f.status && !again && !(cur.status === 'done' && f.status === 'doing' && cur.plays?.length)) patch.status = f.status;
+    if (f.status === 'done' && !again && (cur.finishedAt || '') !== (f.finishedAt || '') && f.finishedAt) patch.finishedAt = f.finishedAt;
   } else if (opts.dropped && f.status === 'dropped' && !(cur.status === 'done' && cur.score)) { if (cur.status !== 'dropped') patch.status = 'dropped'; }
   if (f.srcRating && (!cur.srcRating || (cur.src === f.src && cur.srcRating !== f.srcRating)) && (cur.auto || !cur.score)) { patch.srcRating = f.srcRating; patch.srcScale = f.srcScale || 10; if (!cur.srcRating) patch.src = cur.src === 'manual' || cur.src === 'dump' ? f.src : cur.src; }
   if (!cur.total && f.total) patch.total = f.total; if (!cur.creator && f.creator) patch.creator = f.creator;
   if (!cur.extId && f.extId) { patch.extId = String(f.extId); if (!patch.src && (cur.src === 'manual' || cur.src === 'dump')) patch.src = f.src; }
   if (!cur.cover && f.cover) patch.cover = safeUrl(f.cover) || undefined;
-  if (!cur.genres?.length && f.genres?.length) patch.genres = f.genres; if (!cur.finishedAt && f.finishedAt && (f.status === 'done' || cur.status === 'done')) patch.finishedAt = f.finishedAt;
+  if (!cur.genres?.length && f.genres?.length) patch.genres = f.genres; if (!again && !cur.finishedAt && f.finishedAt && (f.status === 'done' || cur.status === 'done')) patch.finishedAt = f.finishedAt;
   if (!cur.startedAt && f.startedAt) patch.startedAt = f.startedAt; if (!cur.year && f.year) patch.year = f.year;
   if (f.minutes && f.minutes > (cur.minutes || 0)) patch.minutes = f.minutes;
   if (!cur.runtime && f.runtime) patch.runtime = f.runtime; if (!cur.pub && f.pub) patch.pub = f.pub;
   if (!cur.orig && f.orig && norm(f.orig) !== norm(cur.title)) patch.orig = f.orig; if (!cur.en && f.en) patch.en = f.en;
   if (f.ach && (!cur.ach || cur.ach.done !== f.ach.done || cur.ach.total !== f.ach.total)) patch.ach = f.ach;
   const mid = malIdOf(f); if (mid && !cur.malId) patch.malId = mid;
-  if (f.progress && f.progress > (cur.progress || 0)) patch.progress = f.progress;
+  if (!again && f.progress && f.progress > (cur.progress || 0)) patch.progress = f.progress;
   if (cur.status === 'planned' && f.status && f.status !== 'planned' && !patch.status) patch.status = f.status;
   if (f.review && !cur.review) patch.review = f.review;
   for (const k of Object.keys(patch)) if (patch[k] === undefined || (k !== 'finishedAt' && JSON.stringify(patch[k]) === JSON.stringify(cur[k]))) delete patch[k];
@@ -317,6 +318,8 @@ export function clubPlan(m, now = new Date(), weightOf = () => 1) {
 // ───────────────────────────── goals for the year (Sudachi's own reading/watching targets; a goal can link to a Citrus aim)
 export function setMeta(s, patch) { return { ...s, meta: { ...(s.meta || {}), ...patch } }; }
 export function setGoal(s, kind, n, aimId) { const g = { ...(s.meta?.goals || {}) }; g[kind] = Math.max(0, Math.min(5000, +n || 0)); const aims = { ...(s.meta?.goalAims || {}) }; if (aimId !== undefined) { if (aimId) aims[kind] = aimId; else delete aims[kind]; } return setMeta(s, { goals: g, goalAims: aims }); }
+/** Whole titles behind a goal: one count for the card and for "needs you". */
+export const behind = (g) => Math.max(0, Math.floor(g.expected - g.done));
 export function goalsProgress(s, now = new Date()) {
   const y = String(now.getFullYear()), g = s.meta?.goals || {}, done = between(s, `${y}-01-01`, `${y}-12-31`), doy = Math.floor((startOfDay(now) - new Date(now.getFullYear(), 0, 0)) / 86400000);
   const count = { book: done.books, movie: done.films, game: done.games, anime: done.anime, show: done.shows, manga: done.manga, album: done.albums, all: done.finished.length };

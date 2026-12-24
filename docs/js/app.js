@@ -22,6 +22,7 @@ import * as LU from './library-ui.js';
 import * as BU from './backlog-ui.js';
 import * as VU from './review-ui.js';
 import * as IU from './import-ui.js';
+import * as IB from './inbox.js';
 import * as GU from './german.js';
 import * as GP from './german-picks.js';
 import * as IT from './item-ui.js';
@@ -37,9 +38,10 @@ import * as CV from './covers.js';
 import { listenCard, listenDue, syncListens } from './listens-ui.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { startLogoPlay } from './logoplay.js';
+import { keepTyping, holdTyping, giveBack } from './typing.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.18.0';
+export const VERSION = '1.19.0';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -91,6 +93,7 @@ async function boot() {
   Object.assign(ctx, { quick, add: (q = '', status = '') => openSearch({ q, status, add: true }), S, update: (fn) => store.update(fn), sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), undoTo, cheer,
     goals: () => rt.hub.goals || { aims: [] }, germanHub: () => rt.hub.german || null, kinds: kindsOf, hasShifts: () => R.has(), signedIn: () => G.isSignedIn(), wasSignedIn: () => G.wasSignedIn(), syncing: () => rt.syncing, signIn, migrateNow, importSheet: (w) => IU.importSheet(w),
     openItem: (id) => IT.openItem(id), finish: (id) => IT.finishSheet(id), sync: () => refreshAll(true) });
+  IB.initInbox({ S, update: (fn) => store.update(fn), render: () => render(), file: () => rt.hub.picks, undo: undoTo, ...IU.inboxPart });
   Q.watchHolds(quick);
   watchKeys({ menu: (el) => { const id = Q.idOf(el); if (id) quick(id); return !!id; }, back: () => { if (!closeTopSheet() && rt.view !== 'today') show('today'); }, search: () => openSearch(), tab: (d) => { if (document.querySelector('.sheet-bg, .story, body > .search')) return; const t = [...CZ.visibleTabs(S()), 'more'], i = t.indexOf(rt.view); show(t[(i + d + t.length) % t.length]); document.activeElement?.blur?.(); } });
   store.subscribe(() => { applyLook(); render(); publishSoon(); coversSoon(); });
@@ -266,6 +269,7 @@ function render() {
   applyTabs(CZ.custom(S()));
   const fn = { today: TU.renderToday, library: LU.renderLibrary, backlog: BU.renderBacklog, german: GU.renderGerman, review: VU.renderReview, more: renderMore }[rt.view] || TU.renderToday;
   const el = $(`#view-${rt.view}`); if (!el) return;
+  const typing = holdTyping(el);   // a redraw while you type leaves the box as it is
   const y = window.scrollY, act = document.activeElement, keep = ctx.refocus || (act && el.contains(act) && act.matches('input[type=search], .dump-in') ? (act.matches('.dump-in') ? '.dump-in' : `.${[...act.classList].find(c => /search|filter/.test(c)) || 'x'}`) : null);
   const caret = act?.selectionStart ?? null;
   ctx.refocus = null;
@@ -277,6 +281,7 @@ function render() {
   if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y);
   const pt = document.getElementById('pageTitle'); if (pt) pt.textContent = rt.view === 'today' ? '' : VIEW_NAMES[rt.view];
   renderBoard(); coversSoon();
+  typing(); giveBack(el);
 }
 /** The board beside every tab on a wide screen (1600 px+); nothing is built on smaller screens. */
 const wide = window.matchMedia?.(BD.WIDE);
@@ -448,11 +453,12 @@ async function refreshAllInner(manual, { full = false } = {}) {
 /** Turn a page of Drive changes into the smallest sync that covers them. null = can't tell, do a full pass. */
 function classifyChanges(changes, w) {
   if (w.people === undefined) return null;   // watched since 1.16.0: one full pass learns the folder
-  const plan = { state: false, hub: false };
+  const plan = { state: false, hub: false }; if (w.claude === undefined) plan.hub = true;   // folders remembered by an older version: look until the next full pass
   const roots = new Set([w.hub, w.me].filter(Boolean));
   for (const c of changes) {
     if (roots.has(c.id) && (c.removed || c.trashed || !(c.parents || []).length)) { G.forgetFolders(); return null; }   // one of our folders vanished: rebuild
     const par = c.parents || [];
+    if (w.claude && par.includes(w.claude) && c.name === 'picks-mylibrary.json') plan.hub = true;
     if (par.includes(w.me) && (c.name === 'state.json' || /^media-\d\d\.json$/.test(c.name || '')) && (c.props?.rev || '') !== G.seenRev(c.name)) plan.state = true;
     if (w.mandarin && par.includes(w.mandarin) && c.name === 'shifts.json') plan.hub = true;
     if (w.people && par.includes(w.people) && c.name === 'outbox.json') plan.hub = true;
@@ -480,6 +486,7 @@ async function syncHub() {
   else rt.hub.shiftsError = 'Opus has not published shifts.json yet';
   if (pl?.data && isObj(pl.data)) { rt.hub.goals = cleanGoals(pl.data.goals); rt.hub.goalsAt = pl.modifiedTime || ''; rt.hub.goalsError = pl.data.goals ? '' : 'Citrus’s plan.json has no goals yet'; }
   else rt.hub.goalsError = 'Citrus has not published plan.json yet';
+  { const f = await IB.read(G, root, 'picks-mylibrary.json', rt.hub.picks); rt.hub.picks = f; if (f && !IB.waits()) rt.hub.picks = null; }   // things Claude picked for here: one line on Today, kept on this device only while it waits
   rt.hub.at = Date.now();
   if (!S().migrated) {
     const citrus = await G.readOtherFile(root, 'citrus', 'state.json').catch(() => null);
@@ -585,7 +592,7 @@ function sheet(content) {
   const title = box.querySelector('h2'); if (title) { title.id ||= 'sh-' + uid(); box.setAttribute('aria-labelledby', title.id); } else box.setAttribute('aria-label', 'Details');
   // remember typed edits, so Escape asks before throwing them away (the note editor saves itself, so it opts out)
   box.addEventListener('input', (e) => { if (e.target.matches?.('textarea:not([data-nodirty]), input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=search]):not([type=file]):not([data-nodirty])')) bg.dataset.dirty = '1'; });
-  bg.append(box); document.body.append(bg); sheetOpeners.set(bg, opener);
+  bg.append(box); document.body.append(bg); sheetOpeners.set(bg, opener); giveBack(box);
   const close = () => bg.remove();
   queueMicrotask(() => { if (!bg.isConnected || box.contains(document.activeElement)) return; const f = box.querySelector('input:not([type=hidden]):not([type=file]):not([type=checkbox]):not([type=date]):not([data-nofocus]), textarea:not([data-nofocus])'); (f && !matchMedia('(hover: none)').matches ? f : box).focus({ preventScroll: true }); });
   return { close, box };
@@ -839,5 +846,7 @@ function eraseSheet() {
 }
 
 window.__sudachi = { refreshAll, publish, saveStateNow, pullState, store, G, R, rt, VERSION, HUB, M, T, IU };   // for the console and the tests
-startLogoPlay({ home: () => go('today'), atHome: () => rt.view === 'today' });   // the logo plays, the name goes home
+
+  keepTyping('sudachi', (t) => toast(t, 'ok'));
+  startLogoPlay({ home: () => go('today'), atHome: () => rt.view === 'today' });   // the logo plays, the name goes home
 boot();
