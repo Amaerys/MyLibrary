@@ -39,9 +39,10 @@ import { listenCard, listenDue, syncListens } from './listens-ui.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { startLogoPlay } from './logoplay.js';
 import { keepTyping, holdTyping, giveBack } from './typing.js';
+import { drawSign } from './syncsign.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.19.0';
+export const VERSION = '1.19.1';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -308,9 +309,7 @@ function applyTheme() { const u = getUi(), r = document.documentElement; r.datas
 // ---------------- sync ----------------
 function renderSync() {
   const dot = $('#syncDot'), txt = $('#syncText'), signed = G.isSignedIn(), top = G.showTop($('#btnReconnect'), $('#btnRefresh'), { signedIn: signed, before: G.wasSignedIn(), syncing: rt.syncing });
-  dot.className = 'sync ' + (rt.syncing || top.word === 'Syncing…' ? 'busy' : signed && rt.online ? ((rt.lastProblems || []).length ? 'bad' : rt.saveDirty ? 'busy' : 'on') : '');
-  dot.title = cloudState().head;
-  txt.textContent = !rt.online ? 'offline' : rt.syncing || top.word === 'Syncing…' ? 'syncing…' : signed ? (S().google.email || 'Google') : '';
+  drawSign(dot, txt, { online: rt.online, signed, before: G.wasSignedIn(), syncing: rt.syncing || top.word === 'Syncing…', saving: !!saving, dirty: rt.saveDirty, waiting: (S().outbox || []).length, problems: rt.lastProblems || [] }, S().google.email || 'Google');
   return top;
 }
 // state.json is written at most every 2.5 s, only when its content changed, and only if no other device wrote it since we
@@ -326,7 +325,7 @@ function wasDirty() { try { return !!localStorage.getItem(DIRTY_KEY); } catch { 
 function scheduleRemoteSave() {
   if (!G.wasSignedIn()) return;
   markDirty();
-  clearTimeout(saveTimer);
+  renderSync(); clearTimeout(saveTimer);
   if (!G.isSignedIn() || !rt.online) return;   // stays dirty: the next sync saves it
   saveTimer = setTimeout(() => withDriveLock(() => saveStateNow()).catch(e => { console.warn('remote save failed', e.message); retryLater([e.message]); }), 2500);
 }
@@ -345,7 +344,7 @@ async function saveStateNow() {
     }
     rt.lastSave = Date.now();
     markClean();   // only if nothing new was edited while this save was on its way
-  })().finally(() => { saving = null; });
+  })().finally(() => { saving = null; renderSync(); }); renderSync();
   return saving;
 }
 // what goes to Drive: everything except what belongs to this device (sync bookkeeping, calendar outbox)

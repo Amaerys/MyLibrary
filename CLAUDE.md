@@ -71,7 +71,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - No shifts: Opus must have written `shifts.json`; `roster.js`, `sudachi.shifts`.
 
 ## Changes
-- 1.19.0 (23/12/2026): the logo at the top plays (`logoplay.js`, made by the logo script for all his apps: replace the file, do not edit it), the name goes to Today; wide screens have a real `.rail-brand`. Icons told to Citrus are names, not emojis. Lab: `run=logo`.
+- 1.19.1 (23/12/2026): the logo at the top plays (`logoplay.js`, made by the logo script for all his apps: replace the file, do not edit it), the name goes to Today; wide screens have a real `.rail-brand`. Icons told to Citrus are names, not emojis. Lab: `run=logo`.
 - 1.17.2 (23/12/2026): MusicBrainz often tells Cloudflare's shared addresses to wait: then the phone asks for itself, what was found stays, and after two silent visits an album with songs enough comes in anyway.
 - 1.17.1 (23/12/2026): a release is let in only when the app was really put away, not on the way to its next page (that one could show bare for a second); a long first reading of plays counts along.
 - 1.17.0 (23/12/2026): music you play. Settings › Music you play takes a ListenBrainz username (Pano Scrobbler and others send plays there; public, no key). `listens.js` holds the rules and the ledger (`meta.listen`: plays per album and song with its own cursor, one value, so two devices never add up): an album counts after 3 different songs (or half of a short one), singles never, a song without an album only on a sure match, titles that are there are linked and never changed, a deleted or undone one stays out. `listens-ui.js`: the card, the reading every half hour while open, the Played line. `brainz.js` asks ListenBrainz and MusicBrainz through `worker/index.js`, a small helper on Cloudflare (`/api/listens`, `/api/mb/…`, this app only, nothing stored), because both sites sometimes answer a web page with a browser check. Test: test/listens.mjs.
@@ -90,3 +90,5 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 `docs/js/typing.js` is the same file in seven apps (Citrus tests it for all: `../citrus-maxima/test/typing.mjs`): a redraw goes between `holdTyping(el)` and its answer, and every new sheet calls `giveBack(box)`. Change it in all of them or in none.
 
 `docs/js/inbox.js` is the same file in Sudachi, Broom, MyLibrary and Zest: picks from Claude (`picks-<app>.json` in the Drive folder tagged `claude`, read only) as one line on Today with Add, See them, Not now and Undo. What was taken is kept in `settings['inbox:<file id>']`. Test for all four: `../citrus-maxima/test/inbox.mjs`.
+
+`docs/js/syncsign.js` (the same file in seven apps, test: `../citrus-maxima/test/sign.mjs`): the sync sign is green only when Drive has everything; a ring means not sent yet, red means the last try failed.
