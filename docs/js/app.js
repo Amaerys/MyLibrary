@@ -42,7 +42,7 @@ import { keepTyping, holdTyping, giveBack } from './typing.js';
 import { drawSign } from './syncsign.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.19.1';
+export const VERSION = '1.19.2';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
