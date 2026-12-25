@@ -1442,7 +1442,7 @@ html[data-lp-on] [data-lp="logo"] svg { opacity: 0 !important; }
 @media (min-width: 900px) and (max-width: 1599px) {
   main { max-width: 1320px; }
   :is(#view-review, #view-more).active { columns: 2; column-gap: 16px; } :is(#view-review, #view-more) > * { break-inside: avoid; } :is(#view-review, #view-more) > :is(h1, .lib-head) { column-span: all; } :is(#view-review, #view-more) > h1:not(.sr-only) { display: block; width: fit-content; margin-bottom: 10px; }   /* Review and Settings flow in two columns */
-  #view-backlog .card.list, #view-library .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); column-gap: 26px; } #view-backlog .card.list > :is(.title, .more-btn) { grid-column: 1 / -1; }
+  #view-backlog .card.list, #view-library .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 26px; } #view-backlog .card.list > :is(.title, .more-btn) { grid-column: 1 / -1; }
   #view-today.active { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; } #view-today > * { grid-column: 1 / -1; min-width: 0; } #view-today:has(> .needs) > :is(.wkcard, .needs) { grid-column: auto; }   /* as on the monitor: the week beside what needs you */
 }
 @media (pointer: coarse) and (min-width: 700px) { .btn.sm, .seg button { min-height: 42px; } .sheet-x { width: 44px; height: 44px; } }
