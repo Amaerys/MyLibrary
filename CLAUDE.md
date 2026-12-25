@@ -72,6 +72,7 @@ Plain ES modules in `docs/`, no build step, no dependencies.
 - No shifts: Opus must have written `shifts.json`; `roster.js`, `sudachi.shifts`.
 
 ## Changes
+- 1.21.0 (25/12/2026): the tablet (Galaxy Tab S8 Ultra, 1480 x 924 CSS px sideways, 924 x 1480 upright, 735 or 985 in split screen): the last block of `app.css`, 900 to 1599 px or for fingers, so the phone and the large monitor keep their page; `turn.js` (the same file as in Citrus, Opus, Sudachi and Broom). Look before a release: `citrus.citrusgrove.dev/lab?app=MyLibrary&seed=busy&ref=<pushed commit>`, `against=<commit>` compares.
 - 1.19.1 (23/12/2026): the logo at the top plays (`logoplay.js`, made by the logo script for all his apps: replace the file, do not edit it), the name goes to Today; wide screens have a real `.rail-brand`. Icons told to Citrus are names, not emojis. Lab: `run=logo`.
 - 1.17.2 (23/12/2026): MusicBrainz often tells Cloudflare's shared addresses to wait: then the phone asks for itself, what was found stays, and after two silent visits an album with songs enough comes in anyway.
 - 1.17.1 (23/12/2026): a release is let in only when the app was really put away, not on the way to its next page (that one could show bare for a second); a long first reading of plays counts along.

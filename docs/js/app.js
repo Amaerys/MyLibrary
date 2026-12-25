@@ -40,10 +40,11 @@ import { listenCard, listenDue, syncListens } from './listens-ui.js';
 import { checkBackup, describeCounts } from './backup-check.js';
 import { startLogoPlay } from './logoplay.js';
 import { keepTyping, holdTyping, giveBack } from './typing.js';
+import { onTurn } from './turn.js';
 import { drawSign } from './syncsign.js';
 import { h, toast, keyOf, fmtDate, pad2, DAY_NAMES, MONTHS, uid } from './util.js';
 
-export const VERSION = '1.20.0';
+export const VERSION = '1.21.0';
 // The family's addresses on Cloudflare Pages (claude/cloudflare-move.md, 09/12/2026); one subdomain per app on citrusgrove.dev.
 const CITRUS_URL = 'https://citrus.citrusgrove.dev/';
 const MANDARIN_URL = 'https://opus.citrusgrove.dev/';   // Opus (was Mandarin): its internal id is still `mandarin`
@@ -91,6 +92,7 @@ async function boot() {
   });
   window.addEventListener('online', () => { rt.online = true; renderSync(); CV.wake(); coversSoon(); setTimeout(() => { if (G.isSignedIn()) refreshAll(false); }, 1500); });   // back online: save what waited
   window.addEventListener('offline', () => { rt.online = false; renderSync(); });
+  onTurn([], () => {});   // no page is drawn differently by its width; this only keeps the card in view when the tablet is turned
   const quick = (id) => Q.quickMenu(id, rt.view === 'library' ? [['⟦pick⟧', 'Select', () => LU.selectFrom(id)]] : []);
   Object.assign(ctx, { quick, add: (q = '', status = '') => openSearch({ q, status, add: true }), S, update: (fn) => store.update(fn), sheet: (c) => sheet(c), render: () => render(), go: (v, p) => go(v, p), undoTo, cheer,
     goals: () => rt.hub.goals || { aims: [] }, germanHub: () => rt.hub.german || null, kinds: kindsOf, hasShifts: () => R.has(), signedIn: () => G.isSignedIn(), wasSignedIn: () => G.wasSignedIn(), syncing: () => rt.syncing, signIn, migrateNow, importSheet: (w) => IU.importSheet(w),
